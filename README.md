@@ -77,7 +77,7 @@ mergeOps:
 #### 7.1 Basic YAML-style Policy Rules
 
 ```yaml
-codeReviewer:
+mergeOps:
   rules:
     - name: "Small change – fast path"
       description: "Tiny changes can be merged with a single owner review."
@@ -116,7 +116,7 @@ codeReviewer:
 #### 7.2 Reviewer Rotation Configuration
 
 ```yaml
-codeReviewer:
+mergeOps:
   ownership:
     - path: "services/wallet/**"
       team: "wallet-squad"
@@ -153,7 +153,7 @@ codeReviewer:
 ![Slack DM – New review assigned](images/slack-review-assigned.png)
 
 ```text
-CodeReviewer 
+MergeOps 
 You have been assigned to review PR #3421 in repo bitso/services-wallet.
 
 Title: Add new withdrawal limit validation
@@ -172,13 +172,13 @@ Actions:
 ![Slack channel – Stale reviews summary](images/slack-stale-reviews.png)
 
 ```text
-CodeReviewer – Daily review digest
+MergeOps – Daily review digest
 
 Open PRs waiting on wallet-squad:
 • #3412 – "Refactor limits service" (waiting 2 days, reviewers: @alice)
 • #3430 – "Fix rounding bug" (waiting 1 day, reviewers: @bob, @carol)
 
-Tip: Use /codereviewer reassign #3412 to rotate this PR to the next reviewer.
+Tip: Use /mergeops reassign #3412 to rotate this PR to the next reviewer.
 ```
 
 #### 8.3 GitHub PR Comment – Merge Readiness Checklist
