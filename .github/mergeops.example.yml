@@ -1,0 +1,34 @@
+# Example MergeOps configuration demonstrating conditional review rules.
+rules:
+  - name: "Small change – fast path"
+    description: "Tiny changes can be merged with a single owner review."
+    if:
+      maxLocChanged: 5
+      excludePaths:
+        - "infra/**"
+        - "secrets/**"
+    require:
+      approvals: 1
+      fromOwners: true
+
+  - name: "Infrastructure and critical workflows"
+    description: "Critical areas always need 2 approvals, including platform."
+    if:
+      paths:
+        - "infra/**"
+        - "k8s/**"
+        - ".github/workflows/**"
+    require:
+      approvals: 2
+      teams:
+        - "platform-team"
+
+  - name: "Dependabot patch updates"
+    description: "Patch-level dependency updates can be auto-approved and auto-merged."
+    if:
+      author: "dependabot[bot]"
+      semverLevel: "patch"   # patch, minor, or major
+    action:
+      autoApprove: true
+      autoMerge: true
+      mergeMethod: "squash"

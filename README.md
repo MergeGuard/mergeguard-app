@@ -201,3 +201,11 @@ Once all items are checked, this PR becomes mergeable according to your team pol
 
 **MergeOps aims to turn PR review from a blocker into a smart, fluid, and automated step in the developer workflow.**
 
+## Development quickstart
+
+This repository contains an early Probot-based GitHub App that reads merge policies from `.github/mergeops.yml` in the target repository. To run it locally:
+
+1. Install dependencies with `npm install` (or `npm install --omit=dev` in restricted environments).
+2. Start the app with `npm start`. Probot will run the compiled app from `dist/index.js`.
+3. Use `.github/mergeops.example.yml` as a starting point for your configuration. The app currently logs the loaded rules for each pull request event and will enforce approvals and automation behaviors in subsequent iterations.
+
