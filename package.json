@@ -9,6 +9,7 @@
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts"
   },
   "dependencies": {
+    "minimatch": "^9.0.4",
     "probot": "^13.4.0",
     "yaml": "^2.5.1"
   },
