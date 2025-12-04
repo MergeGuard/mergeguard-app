@@ -8,7 +8,7 @@ const PULL_REQUEST_EVENTS = [
   'pull_request.synchronize',
   'pull_request.ready_for_review',
   'pull_request.labeled',
-];
+] as const;
 
 const CHECK_NAME = 'MergeOps';
 
@@ -18,8 +18,8 @@ export default function mergeOpsApp(app: Probot): void {
     await context.octokit.meta.getOctocat({});
   });
 
-  app.on(PULL_REQUEST_EVENTS, async (context) => {
-    const config = await loadMergeOpsConfig(context as Context);
+  app.on([...PULL_REQUEST_EVENTS], async (context) => {
+    const config = await loadMergeOpsConfig(context);
     const pr = context.payload.pull_request;
 
     if (!config.rules.length) {
@@ -29,7 +29,7 @@ export default function mergeOpsApp(app: Probot): void {
       return;
     }
 
-    const evaluationContext = await buildPullRequestContext(context as Context, pr);
+    const evaluationContext = await buildPullRequestContext(context, pr);
     const evaluations = evaluateRules(config.rules, evaluationContext);
     const matchedRules = evaluations.filter((evaluation) => evaluation.matched);
     const unmetRules = matchedRules.filter((evaluation) => evaluation.unmetReasons.length);
@@ -52,7 +52,10 @@ export default function mergeOpsApp(app: Probot): void {
   });
 }
 
-async function buildPullRequestContext(context: Context, pr: Context['payload']['pull_request']): Promise<PullRequestEvaluationContext> {
+async function buildPullRequestContext(
+  context: Context<'pull_request'>,
+  pr: Context<'pull_request'>['payload']['pull_request'],
+): Promise<PullRequestEvaluationContext> {
   const owner = context.payload.repository.owner.login;
   const repo = context.payload.repository.name;
   const pull_number = pr.number;
@@ -68,14 +71,14 @@ async function buildPullRequestContext(context: Context, pr: Context['payload'][
   return {
     totalLocChanged: (pr.additions ?? 0) + (pr.deletions ?? 0),
     files: files.map((file) => file.filename),
-    labels: (pr.labels || []).map((label) => (typeof label === 'string' ? label : label.name || '')),
+    labels: (pr.labels || []).map((label: { name?: string } | string) => (typeof label === 'string' ? label : label.name || '')),
     author: pr.user?.login ?? '',
     approvals,
   };
 }
 
 async function collectApprovals(
-  context: Context,
+  context: Context<'pull_request'>,
   owner: string,
   repo: string,
   pull_number: number,
@@ -139,7 +142,7 @@ function buildSummaryLines(evaluations: RuleEvaluation[], context: PullRequestEv
 }
 
 async function createCheckRun(
-  context: Context,
+  context: Context<'pull_request'>,
   name: string,
   headSha: string,
   conclusion: 'success' | 'neutral' | 'action_required',
