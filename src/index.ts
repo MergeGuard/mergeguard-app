@@ -15,7 +15,6 @@ const CHECK_NAME = 'MergeOps';
 export default function mergeOpsApp(app: Probot): void {
   app.on('ping', async (context) => {
     context.log.info('MergeOps app is alive');
-    await context.octokit.meta.getOctocat({});
   });
 
   app.on([...PULL_REQUEST_EVENTS], async (context) => {
@@ -60,7 +59,7 @@ async function buildPullRequestContext(
   const repo = context.payload.repository.name;
   const pull_number = pr.number;
 
-  const files = await context.octokit.paginate(context.octokit.pulls.listFiles, {
+  const files = await context.octokit.paginate(context.octokit.rest.pulls.listFiles, {
     owner,
     repo,
     pull_number,
@@ -70,7 +69,7 @@ async function buildPullRequestContext(
 
   return {
     totalLocChanged: (pr.additions ?? 0) + (pr.deletions ?? 0),
-    files: files.map((file) => file.filename),
+    files: files.map((file: { filename: string }) => file.filename),
     labels: (pr.labels || []).map((label: { name?: string } | string) => (typeof label === 'string' ? label : label.name || '')),
     author: pr.user?.login ?? '',
     approvals,
@@ -83,7 +82,7 @@ async function collectApprovals(
   repo: string,
   pull_number: number,
 ): Promise<Set<string>> {
-  const reviews = await context.octokit.paginate(context.octokit.pulls.listReviews, {
+  const reviews = await context.octokit.paginate(context.octokit.rest.pulls.listReviews, {
     owner,
     repo,
     pull_number,
@@ -152,7 +151,7 @@ async function createCheckRun(
   const owner = context.payload.repository.owner.login;
   const repo = context.payload.repository.name;
 
-  await context.octokit.checks.create({
+  await context.octokit.rest.checks.create({
     owner,
     repo,
     name,

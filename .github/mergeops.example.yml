@@ -1,6 +1,6 @@
 # Example MergeOps configuration demonstrating conditional review rules.
 rules:
-  - name: "Small change – fast path"
+  - name: "Small change - fast path"
     description: "Tiny changes can be merged with a single owner review."
     if:
       maxLocChanged: 5
