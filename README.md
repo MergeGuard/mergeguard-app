@@ -209,15 +209,3 @@ This repository contains an early Probot-based GitHub App that reads merge polic
 2. Start the app with `npm start`. Probot will run the compiled app from `dist/index.js`.
 3. Use `.github/mergeops.example.yml` as a starting point for your configuration. The app currently logs the loaded rules for each pull request event and will enforce approvals and automation behaviors in subsequent iterations.
 
-## Keeping your branch in sync with `main`
-
-This repository currently tracks active development on the `work` branch. When a `main` branch is available, sync your branch to reduce PR diffs:
-
-```bash
-git fetch origin
-git checkout work
-git merge origin/main
-```
-
-If no `main` branch exists yet, you can safely skip this step; the branch is already on the latest baseline in this repository snapshot.
-
