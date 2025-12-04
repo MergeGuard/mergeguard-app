@@ -1,0 +1,69 @@
+{
+  "action": "opened",
+  "number": 2,
+  "pull_request": {
+    "id": 2,
+    "number": 2,
+    "state": "open",
+    "title": "Fix typo",
+    "user": {
+      "login": "developer",
+      "id": 1,
+      "type": "User"
+    },
+    "body": "This PR fixes a small typo",
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z",
+    "head": {
+      "ref": "fix-typo",
+      "sha": "small123abc",
+      "repo": {
+        "id": 1,
+        "name": "test-repo",
+        "full_name": "test-owner/test-repo",
+        "owner": {
+          "login": "test-owner",
+          "id": 1
+        }
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "main123",
+      "repo": {
+        "id": 1,
+        "name": "test-repo",
+        "full_name": "test-owner/test-repo",
+        "owner": {
+          "login": "test-owner",
+          "id": 1
+        }
+      }
+    },
+    "draft": false,
+    "merged": false,
+    "mergeable": true,
+    "additions": 2,
+    "deletions": 1,
+    "changed_files": 1,
+    "labels": []
+  },
+  "repository": {
+    "id": 1,
+    "name": "test-repo",
+    "full_name": "test-owner/test-repo",
+    "owner": {
+      "login": "test-owner",
+      "id": 1
+    },
+    "private": false
+  },
+  "sender": {
+    "login": "developer",
+    "id": 1,
+    "type": "User"
+  },
+  "installation": {
+    "id": 1
+  }
+}

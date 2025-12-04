@@ -1,0 +1,59 @@
+{
+  "action": "completed",
+  "check_run": {
+    "id": 1,
+    "name": "ReviewStack",
+    "head_sha": "abc123def456",
+    "status": "completed",
+    "conclusion": "success",
+    "started_at": "2024-01-01T00:00:00Z",
+    "completed_at": "2024-01-01T00:01:00Z",
+    "output": {
+      "title": "ReviewStack: approvals satisfied",
+      "summary": "Evaluated 1 rule(s). 1 matched.\nApprovals recorded: 1.",
+      "text": null,
+      "annotations_count": 0,
+      "annotations_url": "https://api.github.com/repos/test-owner/test-repo/check-runs/1/annotations"
+    },
+    "check_suite": {
+      "id": 1
+    },
+    "app": {
+      "id": 1,
+      "name": "ReviewStack",
+      "slug": "reviewstack"
+    },
+    "pull_requests": [
+      {
+        "id": 1,
+        "number": 1,
+        "head": {
+          "ref": "feature-branch",
+          "sha": "abc123def456"
+        },
+        "base": {
+          "ref": "main",
+          "sha": "main123"
+        }
+      }
+    ]
+  },
+  "repository": {
+    "id": 1,
+    "name": "test-repo",
+    "full_name": "test-owner/test-repo",
+    "owner": {
+      "login": "test-owner",
+      "id": 1
+    },
+    "private": false
+  },
+  "sender": {
+    "login": "github-actions[bot]",
+    "id": 41898282,
+    "type": "Bot"
+  },
+  "installation": {
+    "id": 1
+  }
+}

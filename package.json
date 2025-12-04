@@ -13,7 +13,10 @@
     "build": "tsc -p .",
     "start": "tsc -p . && probot run ./dist/index.js",
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
-    "lint": "tsc -p tsconfig.json --noEmit"
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
+    "test:watch": "NODE_OPTIONS='--experimental-vm-modules' jest --watch",
+    "test:coverage": "NODE_OPTIONS='--experimental-vm-modules' jest --coverage"
   },
   "dependencies": {
     "minimatch": "^9.0.4",
@@ -21,7 +24,12 @@
     "yaml": "^2.5.1"
   },
   "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/nock": "^11.1.0",
     "@types/node": "^22.4.1",
+    "jest": "^30.2.0",
+    "nock": "^14.0.10",
+    "ts-jest": "^29.4.6",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.5.4"
   },

@@ -1,0 +1,69 @@
+{
+  "action": "opened",
+  "number": 3,
+  "pull_request": {
+    "id": 3,
+    "number": 3,
+    "state": "open",
+    "title": "Update Kubernetes configuration",
+    "user": {
+      "login": "platform-engineer",
+      "id": 2,
+      "type": "User"
+    },
+    "body": "This PR updates the k8s deployment",
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z",
+    "head": {
+      "ref": "update-k8s",
+      "sha": "infra123abc",
+      "repo": {
+        "id": 1,
+        "name": "test-repo",
+        "full_name": "test-owner/test-repo",
+        "owner": {
+          "login": "test-owner",
+          "id": 1
+        }
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "main123",
+      "repo": {
+        "id": 1,
+        "name": "test-repo",
+        "full_name": "test-owner/test-repo",
+        "owner": {
+          "login": "test-owner",
+          "id": 1
+        }
+      }
+    },
+    "draft": false,
+    "merged": false,
+    "mergeable": true,
+    "additions": 50,
+    "deletions": 20,
+    "changed_files": 3,
+    "labels": []
+  },
+  "repository": {
+    "id": 1,
+    "name": "test-repo",
+    "full_name": "test-owner/test-repo",
+    "owner": {
+      "login": "test-owner",
+      "id": 1
+    },
+    "private": false
+  },
+  "sender": {
+    "login": "platform-engineer",
+    "id": 2,
+    "type": "User"
+  },
+  "installation": {
+    "id": 1
+  }
+}

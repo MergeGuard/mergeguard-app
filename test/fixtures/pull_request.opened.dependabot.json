@@ -1,0 +1,75 @@
+{
+  "action": "opened",
+  "number": 4,
+  "pull_request": {
+    "id": 4,
+    "number": 4,
+    "state": "open",
+    "title": "Bump lodash from 4.17.20 to 4.17.21",
+    "user": {
+      "login": "dependabot[bot]",
+      "id": 49699333,
+      "type": "Bot"
+    },
+    "body": "Bumps [lodash](https://github.com/lodash/lodash) from 4.17.20 to 4.17.21.\n\n---\nupdated-dependencies:\n- dependency-name: lodash\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...",
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z",
+    "head": {
+      "ref": "dependabot/npm_and_yarn/lodash-4.17.21",
+      "sha": "dependabot123",
+      "repo": {
+        "id": 1,
+        "name": "test-repo",
+        "full_name": "test-owner/test-repo",
+        "owner": {
+          "login": "test-owner",
+          "id": 1
+        }
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "main123",
+      "repo": {
+        "id": 1,
+        "name": "test-repo",
+        "full_name": "test-owner/test-repo",
+        "owner": {
+          "login": "test-owner",
+          "id": 1
+        }
+      }
+    },
+    "draft": false,
+    "merged": false,
+    "mergeable": true,
+    "additions": 3,
+    "deletions": 3,
+    "changed_files": 1,
+    "labels": [
+      {
+        "id": 1,
+        "name": "dependencies",
+        "color": "0366d6"
+      }
+    ]
+  },
+  "repository": {
+    "id": 1,
+    "name": "test-repo",
+    "full_name": "test-owner/test-repo",
+    "owner": {
+      "login": "test-owner",
+      "id": 1
+    },
+    "private": false
+  },
+  "sender": {
+    "login": "dependabot[bot]",
+    "id": 49699333,
+    "type": "Bot"
+  },
+  "installation": {
+    "id": 1
+  }
+}

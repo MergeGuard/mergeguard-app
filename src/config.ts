@@ -1,6 +1,6 @@
 import { Context } from 'probot';
 
-export const DEFAULT_CONFIG_PATH = '.github/reviewstack.yml';
+export const DEFAULT_CONFIG_PATH = 'reviewstack.yml';
 
 export type SemverLevel = 'patch' | 'minor' | 'major';
 

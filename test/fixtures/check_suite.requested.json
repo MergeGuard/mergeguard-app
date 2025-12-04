@@ -1,0 +1,51 @@
+{
+  "action": "requested",
+  "check_suite": {
+    "id": 1,
+    "head_branch": "feature-branch",
+    "head_sha": "abc123def456",
+    "status": "queued",
+    "conclusion": null,
+    "before": "main123",
+    "after": "abc123def456",
+    "pull_requests": [
+      {
+        "id": 1,
+        "number": 1,
+        "head": {
+          "ref": "feature-branch",
+          "sha": "abc123def456"
+        },
+        "base": {
+          "ref": "main",
+          "sha": "main123"
+        }
+      }
+    ],
+    "app": {
+      "id": 1,
+      "name": "ReviewStack",
+      "slug": "reviewstack"
+    },
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z"
+  },
+  "repository": {
+    "id": 1,
+    "name": "test-repo",
+    "full_name": "test-owner/test-repo",
+    "owner": {
+      "login": "test-owner",
+      "id": 1
+    },
+    "private": false
+  },
+  "sender": {
+    "login": "developer",
+    "id": 1,
+    "type": "User"
+  },
+  "installation": {
+    "id": 1
+  }
+}
