@@ -46,10 +46,20 @@ export async function loadReviewStackConfig(
   context: Context,
   path: string = DEFAULT_CONFIG_PATH,
 ): Promise<Config> {
+  context.log.debug({ configPath: path }, 'Loading ReviewStack configuration');
   const config = (await context.config<Config>(path, defaultConfig)) || defaultConfig;
   const normalized = normalizeConfig(config);
   if (!normalized.rules.length) {
     context.log.info({ configPath: path }, 'ReviewStack config not found or empty');
+  } else {
+    context.log.debug(
+      {
+        configPath: path,
+        rulesCount: normalized.rules.length,
+        ruleNames: normalized.rules.map((r) => r.name),
+      },
+      'ReviewStack configuration loaded successfully',
+    );
   }
   return normalized;
 }

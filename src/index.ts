@@ -18,10 +18,32 @@ export default function reviewStackApp(app: Probot): void {
   });
 
   app.on([...PULL_REQUEST_EVENTS], async (context) => {
-    const config = await loadReviewStackConfig(context);
     const pr = context.payload.pull_request;
+    const prIdentifier = {
+      repo: context.payload.repository.full_name,
+      pull_number: pr.number,
+      action: context.payload.action,
+    };
+
+    context.log.info(prIdentifier, 'Processing pull request event');
+    context.log.debug(
+      {
+        ...prIdentifier,
+        title: pr.title,
+        author: pr.user?.login,
+        base: pr.base.ref,
+        head: pr.head.ref,
+        additions: pr.additions,
+        deletions: pr.deletions,
+        labels: pr.labels?.map((l: { name?: string }) => l.name),
+      },
+      'Pull request details',
+    );
+
+    const config = await loadReviewStackConfig(context);
 
     if (!config.rules.length) {
+      context.log.info(prIdentifier, 'No rules configured, creating neutral check');
       await createCheckRun(context, CHECK_NAME, pr.head.sha, 'neutral', 'ReviewStack: no rules configured', [
         'No ReviewStack rules configured. Add a `.github/reviewstack.yml` to enable approvals enforcement.',
       ]);
@@ -29,9 +51,37 @@ export default function reviewStackApp(app: Probot): void {
     }
 
     const evaluationContext = await buildPullRequestContext(context, pr);
+    context.log.debug(
+      {
+        ...prIdentifier,
+        totalLocChanged: evaluationContext.totalLocChanged,
+        filesCount: evaluationContext.files.length,
+        files: evaluationContext.files,
+        labels: evaluationContext.labels,
+        author: evaluationContext.author,
+        approvals: Array.from(evaluationContext.approvals),
+      },
+      'Evaluation context built',
+    );
+
     const evaluations = evaluateRules(config.rules, evaluationContext);
     const matchedRules = evaluations.filter((evaluation) => evaluation.matched);
     const unmetRules = matchedRules.filter((evaluation) => evaluation.unmetReasons.length);
+
+    context.log.debug(
+      {
+        ...prIdentifier,
+        evaluations: evaluations.map((e) => ({
+          rule: e.rule.name,
+          matched: e.matched,
+          matchReasons: e.matchReasons,
+          unmetReasons: e.unmetReasons,
+          approvalsRequired: e.approvalsRequired,
+          approvalsReceived: e.approvalsReceived,
+        })),
+      },
+      'Rule evaluations complete',
+    );
 
     const summaryLines = buildSummaryLines(evaluations, evaluationContext);
     const conclusion = unmetRules.length ? 'action_required' : 'success';
@@ -41,12 +91,13 @@ export default function reviewStackApp(app: Probot): void {
 
     context.log.info(
       {
-        repo: context.payload.repository.full_name,
-        pull_number: pr.number,
+        ...prIdentifier,
+        conclusion,
         matchedRules: matchedRules.map((rule) => rule.rule.name),
         unmetRules: unmetRules.map((rule) => rule.rule.name),
+        approvalsCollected: evaluationContext.approvals.size,
       },
-      'ReviewStack rule evaluation complete',
+      'ReviewStack evaluation complete - check run created',
     );
   });
 }
