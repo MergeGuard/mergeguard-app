@@ -1,9 +1,9 @@
-**MergeOps: High-Level Overview and Feature Specification**
+**ReviewStack: High-Level Overview and Feature Specification**
 
 ---
 
 ## Summary
-MergeOps is a GitHub App designed to revolutionize the pull request (PR) review workflow by extending GitHub's native CODEOWNERS functionality. It enforces dynamic and configurable review policies, assigns reviewers intelligently, and communicates actively with developers and teams via GitHub and Slack. Built for engineering teams of any size, MergeOps automates complex approval rules while maintaining transparency and reducing merge friction.
+ReviewStack is a GitHub App designed to revolutionize the pull request (PR) review workflow by extending GitHub's native CODEOWNERS functionality. It enforces dynamic and configurable review policies, assigns reviewers intelligently, and communicates actively with developers and teams via GitHub and Slack. Built for engineering teams of any size, ReviewStack automates complex approval rules while maintaining transparency and reducing merge friction.
 
 ---
 
@@ -50,7 +50,7 @@ To empower engineering teams with a smart, adaptive, and policy-driven code revi
 #### 6.1 **Stacked PR Awareness (Linearization)**
 - Automatically detects when a PR is stacked on top of another (via base branch).
 - Enforces merge order by preventing child PRs from merging before parents.
-- Adds status checks and comments like: `MergeOps: waiting for #123 to merge`.
+- Adds status checks and comments like: `ReviewStack: waiting for #123 to merge`.
 - Optional visualization of stack depth (e.g., "Stack position: 2 of 4").
 - Re-evaluates child PRs when parents are merged.
 
@@ -60,7 +60,7 @@ To empower engineering teams with a smart, adaptive, and policy-driven code revi
 - Configurable via YAML to control merge method and label scoping.
 
 ```yaml
-mergeOps:
+reviewStack:
   autoMerge:
     enabled: true
     requireChecks: true
@@ -77,7 +77,7 @@ mergeOps:
 #### 7.1 Basic YAML-style Policy Rules
 
 ```yaml
-mergeOps:
+reviewStack:
   rules:
     - name: "Small change – fast path"
       description: "Tiny changes can be merged with a single owner review."
@@ -116,7 +116,7 @@ mergeOps:
 #### 7.2 Reviewer Rotation Configuration
 
 ```yaml
-mergeOps:
+reviewStack:
   ownership:
     - path: "services/wallet/**"
       team: "wallet-squad"
@@ -139,10 +139,10 @@ mergeOps:
 #### 7.3 Example PR Flow
 
 1. A developer opens a PR touching `services/wallet/api/handler.go`.
-2. MergeOps parses CODEOWNERS and the policy file, finds the `wallet-squad` rule.
+2. ReviewStack parses CODEOWNERS and the policy file, finds the `wallet-squad` rule.
 3. It selects `@alice` as the next reviewer in the rotation (skipping anyone marked OOO in Slack).
 4. It posts a GitHub PR comment and a Slack DM to `@alice` with a summary and a link to the PR.
-5. Once the required approvals are collected and checks are green, the MergeOps status check turns green, making the PR mergeable.
+5. Once the required approvals are collected and checks are green, the ReviewStack status check turns green, making the PR mergeable.
 
 ### 8. **Visual Examples & Slack Integration Mockups**
 
@@ -153,7 +153,7 @@ mergeOps:
 ![Slack DM – New review assigned](images/slack-review-assigned.png)
 
 ```text
-MergeOps 
+ReviewStack 
 You have been assigned to review PR #3421 in repo bitso/services-wallet.
 
 Title: Add new withdrawal limit validation
@@ -172,13 +172,13 @@ Actions:
 ![Slack channel – Stale reviews summary](images/slack-stale-reviews.png)
 
 ```text
-MergeOps – Daily review digest
+ReviewStack – Daily review digest
 
 Open PRs waiting on wallet-squad:
 • #3412 – "Refactor limits service" (waiting 2 days, reviewers: @alice)
 • #3430 – "Fix rounding bug" (waiting 1 day, reviewers: @bob, @carol)
 
-Tip: Use /mergeops reassign #3412 to rotate this PR to the next reviewer.
+Tip: Use /reviewstack reassign #3412 to rotate this PR to the next reviewer.
 ```
 
 #### 8.3 GitHub PR Comment – Merge Readiness Checklist
@@ -186,7 +186,7 @@ Tip: Use /mergeops reassign #3412 to rotate this PR to the next reviewer.
 ![GitHub PR – Merge readiness checklist](images/github-merge-checklist.png)
 
 ```markdown
-### MergeOps – Merge readiness
+### ReviewStack – Merge readiness
 
 - [x] All required checks passed (CI, security, lint)
 - [x] Rule: "Small change – fast path" matched
@@ -199,7 +199,7 @@ Once all items are checked, this PR becomes mergeable according to your team pol
 
 ---
 
-**MergeOps aims to turn PR review from a blocker into a smart, fluid, and automated step in the developer workflow.**
+**ReviewStack aims to turn PR review from a blocker into a smart, fluid, and automated step in the developer workflow.**
 
 ## Contributing
 

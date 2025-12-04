@@ -1,0 +1,25 @@
+# ReviewStack GitHub App Manifest
+# This file defines the GitHub App configuration for automatic registration
+
+name: ReviewStack
+description: A Probot app for configurable PR review enforcement with dynamic approval rules.
+url: https://github.com/mvtavares/ReviewStack
+public: true
+
+# Webhook events the app subscribes to
+default_events:
+  - pull_request
+  - pull_request_review
+  - check_run
+  - check_suite
+
+# Permissions required by the app
+default_permissions:
+  # Read repository contents to load .github/reviewstack.yml config
+  contents: read
+  # Read and write pull requests to post comments and request reviewers
+  pull_requests: write
+  # Read and write checks to create/update check runs for merge readiness
+  checks: write
+  # Read repository metadata
+  metadata: read

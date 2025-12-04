@@ -1,6 +1,6 @@
 import { Context } from 'probot';
 
-export const DEFAULT_CONFIG_PATH = '.github/mergeops.yml';
+export const DEFAULT_CONFIG_PATH = '.github/reviewstack.yml';
 
 export type SemverLevel = 'patch' | 'minor' | 'major';
 
@@ -42,14 +42,14 @@ export const defaultConfig: Config = {
   rules: [],
 };
 
-export async function loadMergeOpsConfig(
+export async function loadReviewStackConfig(
   context: Context,
   path: string = DEFAULT_CONFIG_PATH,
 ): Promise<Config> {
   const config = (await context.config<Config>(path, defaultConfig)) || defaultConfig;
   const normalized = normalizeConfig(config);
   if (!normalized.rules.length) {
-    context.log.info({ configPath: path }, 'MergeOps config not found or empty');
+    context.log.info({ configPath: path }, 'ReviewStack config not found or empty');
   }
   return normalized;
 }

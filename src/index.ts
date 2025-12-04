@@ -1,5 +1,5 @@
 import { Probot, Context } from 'probot';
-import { loadMergeOpsConfig } from './config';
+import { loadReviewStackConfig } from './config';
 import { evaluateRules, PullRequestEvaluationContext, RuleEvaluation } from './rules';
 
 const PULL_REQUEST_EVENTS = [
@@ -10,20 +10,20 @@ const PULL_REQUEST_EVENTS = [
   'pull_request.labeled',
 ] as const;
 
-const CHECK_NAME = 'MergeOps';
+const CHECK_NAME = 'ReviewStack';
 
-export default function mergeOpsApp(app: Probot): void {
+export default function reviewStackApp(app: Probot): void {
   app.on('ping', async (context) => {
-    context.log.info('MergeOps app is alive');
+    context.log.info('ReviewStack app is alive');
   });
 
   app.on([...PULL_REQUEST_EVENTS], async (context) => {
-    const config = await loadMergeOpsConfig(context);
+    const config = await loadReviewStackConfig(context);
     const pr = context.payload.pull_request;
 
     if (!config.rules.length) {
-      await createCheckRun(context, CHECK_NAME, pr.head.sha, 'neutral', 'MergeOps: no rules configured', [
-        'No MergeOps rules configured. Add a `.github/mergeops.yml` to enable approvals enforcement.',
+      await createCheckRun(context, CHECK_NAME, pr.head.sha, 'neutral', 'ReviewStack: no rules configured', [
+        'No ReviewStack rules configured. Add a `.github/reviewstack.yml` to enable approvals enforcement.',
       ]);
       return;
     }
@@ -35,7 +35,7 @@ export default function mergeOpsApp(app: Probot): void {
 
     const summaryLines = buildSummaryLines(evaluations, evaluationContext);
     const conclusion = unmetRules.length ? 'action_required' : 'success';
-    const title = conclusion === 'success' ? 'MergeOps: approvals satisfied' : 'MergeOps: approvals pending';
+    const title = conclusion === 'success' ? 'ReviewStack: approvals satisfied' : 'ReviewStack: approvals pending';
 
     await createCheckRun(context, CHECK_NAME, pr.head.sha, conclusion, title, summaryLines);
 
@@ -46,7 +46,7 @@ export default function mergeOpsApp(app: Probot): void {
         matchedRules: matchedRules.map((rule) => rule.rule.name),
         unmetRules: unmetRules.map((rule) => rule.rule.name),
       },
-      'MergeOps rule evaluation complete',
+      'ReviewStack rule evaluation complete',
     );
   });
 }

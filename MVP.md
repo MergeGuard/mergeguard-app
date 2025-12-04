@@ -1,8 +1,8 @@
-# MergeOps – MVP Feature Specification
+# ReviewStack – MVP Feature Specification
 
 ## Overview
 
-MergeOps is a GitHub App that automates pull request review workflows based on CODEOWNERS and custom rules. The MVP focuses on enforceable, policy-driven approvals with optional dependency awareness and merge readiness indicators.
+ReviewStack is a GitHub App that automates pull request review workflows based on CODEOWNERS and custom rules. The MVP focuses on enforceable, policy-driven approvals with optional dependency awareness and merge readiness indicators.
 
 ---
 
@@ -10,7 +10,7 @@ MergeOps is a GitHub App that automates pull request review workflows based on C
 
 ### 1. Repo Configuration Support
 
-- File: `.github/mergeops.yml`
+- File: `.github/reviewstack.yml`
 - Load and validate configuration schema:
   - `enabled: true/false`
   - List of rules, each with:
@@ -60,7 +60,7 @@ MergeOps is a GitHub App that automates pull request review workflows based on C
 
 ### 6. GitHub Status Check
 
-- Add a status check (e.g. `mergeops/approval`)
+- Add a status check (e.g. `reviewstack/approval`)
 - Check behavior:
   - `success`: all review requirements met
   - `failure`: still missing approvals
@@ -80,9 +80,9 @@ MergeOps is a GitHub App that automates pull request review workflows based on C
 
 ### 8. Stacked PR Detection (Base Branch Awareness)
 
-- If PR’s base branch is another open PR:
-  - Add note in comment: “This PR depends on #XYZ”
-  - Add a status check: `mergeops/dependency`:
+- If PR's base branch is another open PR:
+  - Add note in comment: "This PR depends on #XYZ"
+  - Add a status check: `reviewstack/dependency`:
     - Fails if base PR is not merged
     - Passes once parent PR is merged
 
@@ -112,7 +112,7 @@ MergeOps is a GitHub App that automates pull request review workflows based on C
 
 ---
 
-## Example `.github/mergeops.yml`
+## Example `.github/reviewstack.yml`
 
 ```yaml
 enabled: true

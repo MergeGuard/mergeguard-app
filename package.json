@@ -1,7 +1,13 @@
 {
-  "name": "mergeops",
+  "name": "reviewstack",
   "version": "0.1.0",
   "description": "A Probot app for configurable PR review enforcement.",
+  "homepage": "https://github.com/mvtavares/ReviewStack",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mvtavares/ReviewStack.git"
+  },
+  "author": "mvtavares",
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc -p .",
