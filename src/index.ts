@@ -1,0 +1,164 @@
+import { Probot, Context } from 'probot';
+import { loadMergeOpsConfig } from './config';
+import { evaluateRules, PullRequestEvaluationContext, RuleEvaluation } from './rules';
+
+const PULL_REQUEST_EVENTS = [
+  'pull_request.opened',
+  'pull_request.reopened',
+  'pull_request.synchronize',
+  'pull_request.ready_for_review',
+  'pull_request.labeled',
+];
+
+const CHECK_NAME = 'MergeOps';
+
+export default function mergeOpsApp(app: Probot): void {
+  app.on('ping', async (context) => {
+    context.log.info('MergeOps app is alive');
+    await context.octokit.meta.getOctocat({});
+  });
+
+  app.on(PULL_REQUEST_EVENTS, async (context) => {
+    const config = await loadMergeOpsConfig(context as Context);
+    const pr = context.payload.pull_request;
+
+    if (!config.rules.length) {
+      await createCheckRun(context, CHECK_NAME, pr.head.sha, 'neutral', 'MergeOps: no rules configured', [
+        'No MergeOps rules configured. Add a `.github/mergeops.yml` to enable approvals enforcement.',
+      ]);
+      return;
+    }
+
+    const evaluationContext = await buildPullRequestContext(context as Context, pr);
+    const evaluations = evaluateRules(config.rules, evaluationContext);
+    const matchedRules = evaluations.filter((evaluation) => evaluation.matched);
+    const unmetRules = matchedRules.filter((evaluation) => evaluation.unmetReasons.length);
+
+    const summaryLines = buildSummaryLines(evaluations, evaluationContext);
+    const conclusion = unmetRules.length ? 'action_required' : 'success';
+    const title = conclusion === 'success' ? 'MergeOps: approvals satisfied' : 'MergeOps: approvals pending';
+
+    await createCheckRun(context, CHECK_NAME, pr.head.sha, conclusion, title, summaryLines);
+
+    context.log.info(
+      {
+        repo: context.payload.repository.full_name,
+        pull_number: pr.number,
+        matchedRules: matchedRules.map((rule) => rule.rule.name),
+        unmetRules: unmetRules.map((rule) => rule.rule.name),
+      },
+      'MergeOps rule evaluation complete',
+    );
+  });
+}
+
+async function buildPullRequestContext(context: Context, pr: Context['payload']['pull_request']): Promise<PullRequestEvaluationContext> {
+  const owner = context.payload.repository.owner.login;
+  const repo = context.payload.repository.name;
+  const pull_number = pr.number;
+
+  const files = await context.octokit.paginate(context.octokit.pulls.listFiles, {
+    owner,
+    repo,
+    pull_number,
+    per_page: 100,
+  });
+  const approvals = await collectApprovals(context, owner, repo, pull_number);
+
+  return {
+    totalLocChanged: (pr.additions ?? 0) + (pr.deletions ?? 0),
+    files: files.map((file) => file.filename),
+    labels: (pr.labels || []).map((label) => (typeof label === 'string' ? label : label.name || '')),
+    author: pr.user?.login ?? '',
+    approvals,
+  };
+}
+
+async function collectApprovals(
+  context: Context,
+  owner: string,
+  repo: string,
+  pull_number: number,
+): Promise<Set<string>> {
+  const reviews = await context.octokit.paginate(context.octokit.pulls.listReviews, {
+    owner,
+    repo,
+    pull_number,
+    per_page: 100,
+  });
+
+  const latestReviewByUser = new Map<string, string>();
+  for (const review of reviews) {
+    if (!review.user?.login) continue;
+    latestReviewByUser.set(review.user.login, review.state);
+  }
+
+  const approvals = Array.from(latestReviewByUser.entries())
+    .filter(([, state]) => state === 'APPROVED')
+    .map(([user]) => user);
+
+  return new Set(approvals);
+}
+
+function buildSummaryLines(evaluations: RuleEvaluation[], context: PullRequestEvaluationContext): string[] {
+  const summaryLines: string[] = [];
+  summaryLines.push(`Evaluated ${evaluations.length} rule(s). ${evaluations.filter((e) => e.matched).length} matched.`);
+  summaryLines.push(`Approvals recorded: ${context.approvals.size}.`);
+
+  evaluations.forEach((evaluation) => {
+    const { rule, matched, unmetReasons, approvalsRequired, approvalsReceived } = evaluation;
+    const description = rule.description ? ` – ${rule.description}` : '';
+
+    if (!matched) {
+      return;
+    }
+
+    const ruleHeading = `- ${rule.name}${description}`;
+
+    if (!rule.require) {
+      summaryLines.push(`${ruleHeading}: No approval requirements defined.`);
+      return;
+    }
+
+    if (!unmetReasons.length) {
+      summaryLines.push(
+        `${ruleHeading}: All requirements satisfied (${approvalsReceived}/${approvalsRequired || approvalsReceived} approvals).`,
+      );
+      return;
+    }
+
+    summaryLines.push(`${ruleHeading}:`);
+    unmetReasons.forEach((reason) => summaryLines.push(`  • ${reason}`));
+  });
+
+  if (summaryLines.length === 2 && evaluations.every((evaluation) => !evaluation.matched)) {
+    summaryLines.push('No configured rules matched this pull request.');
+  }
+
+  return summaryLines;
+}
+
+async function createCheckRun(
+  context: Context,
+  name: string,
+  headSha: string,
+  conclusion: 'success' | 'neutral' | 'action_required',
+  title: string,
+  summaryLines: string[],
+): Promise<void> {
+  const owner = context.payload.repository.owner.login;
+  const repo = context.payload.repository.name;
+
+  await context.octokit.checks.create({
+    owner,
+    repo,
+    name,
+    head_sha: headSha,
+    status: 'completed',
+    conclusion,
+    output: {
+      title,
+      summary: summaryLines.join('\n'),
+    },
+  });
+}

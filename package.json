@@ -1,0 +1,25 @@
+{
+  "name": "mergeops",
+  "version": "0.1.0",
+  "description": "A Probot app for configurable PR review enforcement.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p .",
+    "start": "npm run build && probot run ./dist/index.js",
+    "dev": "ts-node-dev --respawn --transpile-only src/index.ts"
+  },
+  "dependencies": {
+    "minimatch": "^9.0.4",
+    "probot": "^13.4.0",
+    "yaml": "^2.5.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.4.1",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.5.4"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

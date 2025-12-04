@@ -1,0 +1,104 @@
+import { Context } from 'probot';
+
+export const DEFAULT_CONFIG_PATH = '.github/mergeops.yml';
+
+export type SemverLevel = 'patch' | 'minor' | 'major';
+
+export interface RuleConditions {
+  maxLocChanged?: number;
+  paths?: string[];
+  excludePaths?: string[];
+  author?: string;
+  semverLevel?: SemverLevel;
+  labels?: string[];
+}
+
+export interface RuleRequirements {
+  approvals?: number;
+  fromOwners?: boolean;
+  teams?: string[];
+  users?: string[];
+}
+
+export interface RuleActions {
+  autoApprove?: boolean;
+  autoMerge?: boolean;
+  mergeMethod?: 'merge' | 'squash' | 'rebase';
+}
+
+export interface Rule {
+  name: string;
+  description?: string;
+  if?: RuleConditions;
+  require?: RuleRequirements;
+  action?: RuleActions;
+}
+
+export interface Config {
+  rules: Rule[];
+}
+
+export const defaultConfig: Config = {
+  rules: [],
+};
+
+export async function loadMergeOpsConfig(
+  context: Context,
+  path: string = DEFAULT_CONFIG_PATH,
+): Promise<Config> {
+  const config = (await context.config<Config>(path, defaultConfig)) || defaultConfig;
+  const normalized = normalizeConfig(config);
+  if (!normalized.rules.length) {
+    context.log.info({ configPath: path }, 'MergeOps config not found or empty');
+  }
+  return normalized;
+}
+
+function normalizeConfig(config: Config): Config {
+  const rules = Array.isArray(config.rules) ? config.rules : [];
+  return {
+    ...config,
+    rules: rules
+      .filter((rule) => !!rule?.name)
+      .map((rule) => ({
+        ...rule,
+        if: normalizeConditions(rule.if),
+        require: normalizeRequirements(rule.require),
+        action: normalizeActions(rule.action),
+      })),
+  };
+}
+
+function normalizeConditions(conditions?: RuleConditions): RuleConditions | undefined {
+  if (!conditions) return undefined;
+  const normalizedPaths = dedupeStrings(conditions.paths);
+  const normalizedExcludes = dedupeStrings(conditions.excludePaths);
+  const normalizedLabels = dedupeStrings(conditions.labels);
+
+  return {
+    ...conditions,
+    paths: normalizedPaths,
+    excludePaths: normalizedExcludes,
+    labels: normalizedLabels,
+  };
+}
+
+function normalizeRequirements(requirements?: RuleRequirements): RuleRequirements | undefined {
+  if (!requirements) return undefined;
+  return {
+    ...requirements,
+    teams: dedupeStrings(requirements.teams),
+    users: dedupeStrings(requirements.users),
+  };
+}
+
+function normalizeActions(actions?: RuleActions): RuleActions | undefined {
+  if (!actions) return undefined;
+  return { ...actions };
+}
+
+function dedupeStrings(values?: string[]): string[] | undefined {
+  if (!values) return undefined;
+  const unique = new Set(values.filter(Boolean));
+  return unique.size ? Array.from(unique) : undefined;
+}
