@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc -p .",
     "start": "tsc -p . && probot run ./dist/index.js",
-    "dev": "ts-node-dev --respawn --transpile-only src/index.ts"
+    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "lint": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "minimatch": "^9.0.4",
