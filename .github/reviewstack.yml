@@ -1,0 +1,20 @@
+# Example ReviewStack configuration demonstrating conditional review rules.
+rules:
+  - name: "Small change - fast path"
+    description: "Tiny changes can be merged with a single owner review."
+    if:
+      maxLocChanged: 5
+      excludePaths:
+        - "infra/**"
+        - "secrets/**"
+    action:
+      autoApprove: true
+
+  - name: "Dependabot patch updates"
+    description: "Patch-level dependency updates can be auto-approved and auto-merged."
+    if:
+      author: "dependabot[bot]"
+      semverLevel: "patch"   # patch, minor, or major
+    action:
+      autoApprove: true
+      mergeMethod: "squash"
