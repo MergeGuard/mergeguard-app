@@ -310,6 +310,45 @@ describe('evaluateRules', () => {
 
       expect(result.matched).toBe(false);
     });
+
+    it('should match author-only rule for any dependabot update regardless of semver level', () => {
+      const authorOnlyRule: Rule = {
+        name: 'Dependabot updates',
+        if: {
+          author: 'dependabot[bot]',
+        },
+        action: {
+          autoApprove: true,
+        },
+      };
+
+      // Test major update
+      const majorContext = createContext({
+        author: 'dependabot[bot]',
+        semverLevel: 'major',
+        title: 'Bump axios from 1.0.0 to 2.0.0',
+      });
+      const [majorResult] = evaluateRules([authorOnlyRule], majorContext);
+      expect(majorResult.matched).toBe(true);
+
+      // Test minor update
+      const minorContext = createContext({
+        author: 'dependabot[bot]',
+        semverLevel: 'minor',
+        title: 'Bump axios from 1.0.0 to 1.1.0',
+      });
+      const [minorResult] = evaluateRules([authorOnlyRule], minorContext);
+      expect(minorResult.matched).toBe(true);
+
+      // Test patch update
+      const patchContext = createContext({
+        author: 'dependabot[bot]',
+        semverLevel: 'patch',
+        title: 'Bump axios from 1.0.0 to 1.0.1',
+      });
+      const [patchResult] = evaluateRules([authorOnlyRule], patchContext);
+      expect(patchResult.matched).toBe(true);
+    });
   });
 
   describe('semverLevel with array values', () => {
