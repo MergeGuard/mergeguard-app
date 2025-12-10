@@ -20,10 +20,14 @@ export interface RuleRequirements {
   users?: string[];
 }
 
+export interface AutoMergeConfig {
+  requireChecks?: boolean;
+  mergeMethod?: 'merge' | 'squash' | 'rebase';
+}
+
 export interface RuleActions {
   autoApprove?: boolean;
-  autoMerge?: boolean;
-  mergeMethod?: 'merge' | 'squash' | 'rebase';
+  autoMerge?: AutoMergeConfig;
 }
 
 export interface Rule {

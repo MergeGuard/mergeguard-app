@@ -65,8 +65,10 @@ describe('ReviewStack Configuration Schema', () => {
             },
             action: {
               autoApprove: true,
-              autoMerge: true,
-              mergeMethod: 'squash',
+              autoMerge: {
+                requireChecks: true,
+                mergeMethod: 'squash',
+              },
             },
           },
         ],
@@ -191,6 +193,115 @@ describe('ReviewStack Configuration Schema', () => {
           {
             name: 'Test',
             unknownProperty: 'value',
+          },
+        ],
+      };
+
+      const validate = ajv.compile(schema);
+      expect(validate(config)).toBe(false);
+    });
+  });
+
+  describe('AutoMerge configuration', () => {
+    it('should validate autoMerge with requireChecks', () => {
+      const config = {
+        rules: [
+          {
+            name: 'Test',
+            action: {
+              autoMerge: {
+                requireChecks: true,
+              },
+            },
+          },
+        ],
+      };
+
+      const validate = ajv.compile(schema);
+      expect(validate(config)).toBe(true);
+    });
+
+    it('should validate autoMerge with mergeMethod', () => {
+      const config = {
+        rules: [
+          {
+            name: 'Test',
+            action: {
+              autoMerge: {
+                mergeMethod: 'rebase',
+              },
+            },
+          },
+        ],
+      };
+
+      const validate = ajv.compile(schema);
+      expect(validate(config)).toBe(true);
+    });
+
+    it('should validate autoMerge with both properties', () => {
+      const config = {
+        rules: [
+          {
+            name: 'Test',
+            action: {
+              autoMerge: {
+                requireChecks: false,
+                mergeMethod: 'squash',
+              },
+            },
+          },
+        ],
+      };
+
+      const validate = ajv.compile(schema);
+      expect(validate(config)).toBe(true);
+    });
+
+    it('should validate empty autoMerge object', () => {
+      const config = {
+        rules: [
+          {
+            name: 'Test',
+            action: {
+              autoMerge: {},
+            },
+          },
+        ],
+      };
+
+      const validate = ajv.compile(schema);
+      expect(validate(config)).toBe(true);
+    });
+
+    it('should reject invalid mergeMethod in autoMerge', () => {
+      const config = {
+        rules: [
+          {
+            name: 'Test',
+            action: {
+              autoMerge: {
+                mergeMethod: 'invalid',
+              },
+            },
+          },
+        ],
+      };
+
+      const validate = ajv.compile(schema);
+      expect(validate(config)).toBe(false);
+    });
+
+    it('should reject additional properties in autoMerge', () => {
+      const config = {
+        rules: [
+          {
+            name: 'Test',
+            action: {
+              autoMerge: {
+                unknownProperty: 'value',
+              },
+            },
           },
         ],
       };

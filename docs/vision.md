@@ -59,12 +59,9 @@ To empower engineering teams with a smart, adaptive, and policy-driven code revi
 - Configurable via YAML to control merge method and label scoping.
 
 ```yaml
-reviewStack:
+action:
   autoMerge:
-    enabled: true
     requireChecks: true
-    allowLabels:
-      - "auto-merge"
     mergeMethod: "squash"
 ```
 

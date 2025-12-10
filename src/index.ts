@@ -25,4 +25,60 @@ export default function reviewStackApp(app: Probot): void {
 
   // Pull request events
   app.on([...PULL_REQUEST_EVENTS], handlePullRequest);
+
+  // Re-evaluate when reviews are submitted (for approval changes)
+  app.on('pull_request_review.submitted', async (context) => {
+    await handlePullRequest(context as any);
+  });
+
+  // Re-evaluate when check runs complete (for auto-merge after checks pass)
+  app.on('check_run.completed', async (context) => {
+    const pullRequests = context.payload.check_run.pull_requests || [];
+    
+    for (const pr of pullRequests) {
+      // Fetch the full PR data and trigger evaluation
+      const fullPr = await context.octokit.rest.pulls.get({
+        owner: context.payload.repository.owner.login,
+        repo: context.payload.repository.name,
+        pull_number: pr.number,
+      });
+
+      // Create a synthetic pull_request event context
+      const syntheticContext = {
+        ...context,
+        payload: {
+          ...context.payload,
+          action: 'synchronize' as const,
+          pull_request: fullPr.data,
+        },
+      };
+
+      await handlePullRequest(syntheticContext as any);
+    }
+  });
+
+  app.on('check_suite.completed', async (context) => {
+    const pullRequests = context.payload.check_suite.pull_requests || [];
+    
+    for (const pr of pullRequests) {
+      // Fetch the full PR data and trigger evaluation
+      const fullPr = await context.octokit.rest.pulls.get({
+        owner: context.payload.repository.owner.login,
+        repo: context.payload.repository.name,
+        pull_number: pr.number,
+      });
+
+      // Create a synthetic pull_request event context
+      const syntheticContext = {
+        ...context,
+        payload: {
+          ...context.payload,
+          action: 'synchronize' as const,
+          pull_request: fullPr.data,
+        },
+      };
+
+      await handlePullRequest(syntheticContext as any);
+    }
+  });
 }

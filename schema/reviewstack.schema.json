@@ -142,13 +142,20 @@
           "description": "Automatically approve the PR when this rule matches"
         },
         "autoMerge": {
-          "type": "boolean",
-          "description": "Automatically merge the PR when this rule matches and all requirements are met"
-        },
-        "mergeMethod": {
-          "type": "string",
-          "enum": ["merge", "squash", "rebase"],
-          "description": "Merge method to use for auto-merge"
+          "type": "object",
+          "description": "Configuration for automatically merging the PR when this rule matches and all requirements are met",
+          "properties": {
+            "requireChecks": {
+              "type": "boolean",
+              "description": "Whether to require all status checks to pass before auto-merging (default: true)"
+            },
+            "mergeMethod": {
+              "type": "string",
+              "enum": ["merge", "squash", "rebase"],
+              "description": "Merge method to use (default: repository's default method)"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
