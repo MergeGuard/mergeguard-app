@@ -14,7 +14,7 @@ rules:
     description: "Patch-level dependency updates can be auto-approved and auto-merged."
     if:
       author: "dependabot[bot]"
-      semverLevel: "patch"   # patch, minor, or major
+      semverLevel: ["patch", "minor"]
     action:
       autoApprove: true
       mergeMethod: "squash"

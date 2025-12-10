@@ -1,4 +1,5 @@
 import { Context } from 'probot';
+import { SemverLevel } from './config';
 
 /**
  * Represents the evaluated context of a pull request for rule matching.
@@ -9,6 +10,8 @@ export interface PullRequestContext {
   labels: string[];
   author: string;
   approvals: Set<string>;
+  title: string;
+  semverLevel: SemverLevel | null;
 }
 
 /**
@@ -39,6 +42,8 @@ export async function buildPullRequestContext(
   });
 
   const approvals = await collectApprovals(context, owner, repo, pull_number);
+  const title = pr.title ?? '';
+  const semverLevel = detectSemverLevel(title);
 
   return {
     totalLocChanged: (pr.additions ?? 0) + (pr.deletions ?? 0),
@@ -48,6 +53,8 @@ export async function buildPullRequestContext(
     ),
     author: pr.user?.login ?? '',
     approvals,
+    title,
+    semverLevel,
   };
 }
 
@@ -79,6 +86,52 @@ async function collectApprovals(
     .map(([user]) => user);
 
   return new Set(approvals);
+}
+
+/**
+ * Detects semver level from PR title.
+ * 
+ * Supports common patterns used by Dependabot and similar bots:
+ * - "Bump X from 1.0.0 to 1.0.1" (patch)
+ * - "Bump X from 1.0.0 to 1.1.0" (minor)
+ * - "Bump X from 1.0.0 to 2.0.0" (major)
+ * - "Update X requirement from ~1.0 to ~1.1" (minor)
+ */
+export function detectSemverLevel(title: string): SemverLevel | null {
+  // Match patterns like "from 1.2.3 to 4.5.6" or "from ~1.2 to ~1.3"
+  const versionPattern = /from\s+[~^]?(\d+)\.(\d+)(?:\.(\d+))?\s+to\s+[~^]?(\d+)\.(\d+)(?:\.(\d+))?/i;
+  const match = title.match(versionPattern);
+
+  if (!match) {
+    return null;
+  }
+
+  const [, fromMajor, fromMinor, fromPatch = '0', toMajor, toMinor, toPatch = '0'] = match;
+
+  const from = {
+    major: parseInt(fromMajor, 10),
+    minor: parseInt(fromMinor, 10),
+    patch: parseInt(fromPatch, 10),
+  };
+
+  const to = {
+    major: parseInt(toMajor, 10),
+    minor: parseInt(toMinor, 10),
+    patch: parseInt(toPatch, 10),
+  };
+
+  // Determine the level of change
+  if (to.major !== from.major) {
+    return 'major';
+  }
+  if (to.minor !== from.minor) {
+    return 'minor';
+  }
+  if (to.patch !== from.patch) {
+    return 'patch';
+  }
+
+  return null;
 }
 
 /**
