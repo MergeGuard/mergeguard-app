@@ -10,13 +10,14 @@
   "author": "mvtavares",
   "main": "dist/index.js",
   "scripts": {
-    "build": "tsc -p .",
+    "build": "yarn validate:config && tsc -p .",
     "start": "tsc -p . && probot run ./dist/index.js",
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "lint": "tsc -p tsconfig.json --noEmit",
     "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
     "test:watch": "NODE_OPTIONS='--experimental-vm-modules' jest --watch",
-    "test:coverage": "NODE_OPTIONS='--experimental-vm-modules' jest --coverage"
+    "test:coverage": "NODE_OPTIONS='--experimental-vm-modules' jest --coverage",
+    "validate:config": "node scripts/validate-config.mjs"
   },
   "dependencies": {
     "minimatch": "^9.0.4",
@@ -27,6 +28,8 @@
     "@types/jest": "^30.0.0",
     "@types/nock": "^11.1.0",
     "@types/node": "^22.4.1",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
     "jest": "^30.2.0",
     "nock": "^14.0.10",
     "smee-client": "^5.0.0",
