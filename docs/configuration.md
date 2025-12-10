@@ -1,0 +1,565 @@
+# Configuration Guide
+
+Complete guide to configuring ReviewStack for your repository.
+
+## Table of Contents
+
+- [Getting Started](#getting-started)
+- [Rule Structure](#rule-structure)
+- [Conditions Reference](#conditions-reference)
+- [Requirements Reference](#requirements-reference)
+- [Actions Reference](#actions-reference)
+- [Advanced Examples](#advanced-examples)
+- [Best Practices](#best-practices)
+
+## Getting Started
+
+Create a `.github/reviewstack.yml` file in your repository:
+
+```yaml
+rules:
+  - name: "My first rule"
+    description: "Optional description"
+    if:
+      # Conditions for when this rule applies
+    require:
+      # Requirements that must be met
+    action:
+      # Actions to take
+```
+
+## Rule Structure
+
+Each rule has four main sections:
+
+### 1. Basic Properties
+
+```yaml
+- name: "Rule name"          # Required: Unique identifier
+  description: "Description" # Optional: Human-readable description
+```
+
+### 2. Conditions (`if`)
+
+Define when a rule should match. All conditions must be satisfied (AND logic).
+
+```yaml
+if:
+  maxLocChanged: 100
+  paths:
+    - "src/**"
+  excludePaths:
+    - "test/**"
+  author: "dependabot[bot]"
+  semverLevel: "patch"
+  labels:
+    - "urgent"
+```
+
+### 3. Requirements (`require`)
+
+Define what's needed for the PR to pass this rule.
+
+```yaml
+require:
+  approvals: 2
+  fromOwners: true
+  teams:
+    - "platform-team"
+  users:
+    - "security-lead"
+```
+
+### 4. Actions (`action`)
+
+Define automated actions to take.
+
+```yaml
+action:
+  autoApprove: true
+  autoMerge: true
+  mergeMethod: "squash"
+```
+
+## Conditions Reference
+
+### `maxLocChanged`
+
+Maximum lines of code changed (additions + deletions).
+
+```yaml
+if:
+  maxLocChanged: 50  # Only matches PRs with ≤50 LOC changed
+```
+
+**Use cases:**
+- Fast-track small changes
+- Different approval requirements for large changes
+- Skip expensive checks for tiny fixes
+
+### `paths`
+
+Glob patterns for files that must be modified (inclusive).
+
+```yaml
+if:
+  paths:
+    - "src/**/*.ts"
+    - "lib/**/*.js"
+```
+
+**Glob syntax:**
+- `*` - Matches any characters except `/`
+- `**` - Matches any characters including `/`
+- `?` - Matches a single character
+- `[abc]` - Matches any character in brackets
+
+**Use cases:**
+- Apply rules to specific directories
+- Enforce policies for critical files
+- Route reviews to specialized teams
+
+### `excludePaths`
+
+Glob patterns for files that must NOT be modified (exclusive).
+
+```yaml
+if:
+  maxLocChanged: 10
+  excludePaths:
+    - "infra/**"
+    - "secrets/**"
+```
+
+**Use cases:**
+- Exclude critical directories from fast-track rules
+- Prevent auto-approval of sensitive files
+- Create exceptions to broader rules
+
+### `author`
+
+GitHub username or bot that must be the PR author.
+
+```yaml
+if:
+  author: "dependabot[bot]"  # Exact match required
+```
+
+**Common bot names:**
+- `dependabot[bot]`
+- `renovate[bot]`
+- `github-actions[bot]`
+
+**Use cases:**
+- Auto-approve bot updates
+- Different policies for automated PRs
+- Trust specific contributors
+
+### `semverLevel`
+
+Semantic version level for dependency updates. Detected from PR title.
+
+**Single value** (matches that level or lower):
+```yaml
+if:
+  semverLevel: "minor"  # Matches patch and minor
+```
+
+**Array of values** (matches any specified level or lower):
+```yaml
+if:
+  semverLevel: ["patch", "minor"]  # Matches patch and minor, not major
+```
+
+**Values:**
+- `"patch"` - Only patch updates (1.0.0 → 1.0.1)
+- `"minor"` - Patch and minor updates (1.0.0 → 1.1.0)
+- `"major"` - All updates including major (1.0.0 → 2.0.0)
+
+**Detection patterns:**
+- "Bump X from 1.0.0 to 1.0.1"
+- "Update X requirement from ~1.0 to ~1.1"
+
+**Use cases:**
+- Auto-approve patch updates only
+- Require extra review for major updates
+- Different merge strategies by update type
+
+### `labels`
+
+PR labels that must all be present (AND logic).
+
+```yaml
+if:
+  labels:
+    - "hotfix"
+    - "urgent"
+```
+
+**Use cases:**
+- Emergency fast-track process
+- Feature flag coordination
+- Release management
+
+## Requirements Reference
+
+### `approvals`
+
+Number of approvals required.
+
+```yaml
+require:
+  approvals: 2  # Requires exactly 2 approvals
+```
+
+**Use cases:**
+- Enforce multiple reviewers
+- Different requirements by change size
+- Scaling review process
+
+### `fromOwners`
+
+Whether approvals must come from CODEOWNERS.
+
+```yaml
+require:
+  approvals: 1
+  fromOwners: true  # Must be from CODEOWNERS file
+```
+
+**Use cases:**
+- Enforce code ownership
+- Ensure domain expertise
+- Maintain accountability
+
+### `teams`
+
+GitHub teams that must approve (requires GitHub team permissions).
+
+```yaml
+require:
+  teams:
+    - "platform-team"
+    - "security-team"
+```
+
+**Use cases:**
+- Cross-functional review
+- Security approval gates
+- Architecture review
+
+### `users`
+
+Specific GitHub users that must approve.
+
+```yaml
+require:
+  users:
+    - "tech-lead"
+    - "security-expert"
+```
+
+**Use cases:**
+- Senior review requirement
+- Expert domain approval
+- Release gate keeper
+
+## Actions Reference
+
+### `autoApprove`
+
+Automatically approve the PR when the rule matches.
+
+```yaml
+action:
+  autoApprove: true
+```
+
+**Important:** The app must have write permissions to approve PRs.
+
+**Use cases:**
+- Trusted bot updates
+- Small documentation changes
+- Automated dependency patches
+
+### `autoMerge`
+
+Automatically merge the PR when all requirements are met.
+
+```yaml
+action:
+  autoMerge: true
+  mergeMethod: "squash"  # Optional: defaults to repository setting
+```
+
+**Prerequisites:**
+- All required checks must pass
+- All approval requirements must be met
+- Auto-merge must be enabled in repository settings
+
+**Use cases:**
+- Fully automated bot updates
+- Fast-track emergency fixes
+- Scheduled releases
+
+### `mergeMethod`
+
+Method to use for auto-merge.
+
+```yaml
+action:
+  mergeMethod: "squash"  # "merge", "squash", or "rebase"
+```
+
+**Methods:**
+- `"merge"` - Standard merge commit
+- `"squash"` - Squash all commits into one
+- `"rebase"` - Rebase and merge
+
+## Advanced Examples
+
+### Example 1: Tiered Review Process
+
+Different requirements based on change size:
+
+```yaml
+rules:
+  - name: "Tiny changes"
+    if:
+      maxLocChanged: 5
+    require:
+      approvals: 1
+
+  - name: "Small changes"
+    if:
+      maxLocChanged: 50
+    require:
+      approvals: 1
+      fromOwners: true
+
+  - name: "Large changes"
+    if:
+      maxLocChanged: 500
+    require:
+      approvals: 2
+      fromOwners: true
+```
+
+### Example 2: Infrastructure Protection
+
+Critical paths require platform team:
+
+```yaml
+rules:
+  - name: "Infrastructure changes"
+    if:
+      paths:
+        - "infra/**"
+        - "terraform/**"
+        - ".github/workflows/**"
+    require:
+      approvals: 2
+      teams:
+        - "platform-team"
+
+  - name: "Secrets and config"
+    if:
+      paths:
+        - "secrets/**"
+        - "config/production/**"
+    require:
+      approvals: 2
+      users:
+        - "security-lead"
+        - "platform-lead"
+```
+
+### Example 3: Dependabot Automation Strategy
+
+Graduated automation by update type:
+
+```yaml
+rules:
+  - name: "Dependabot patches"
+    description: "Auto-merge patch updates"
+    if:
+      author: "dependabot[bot]"
+      semverLevel: "patch"
+    action:
+      autoApprove: true
+      autoMerge: true
+      mergeMethod: "squash"
+
+  - name: "Dependabot minor"
+    description: "Auto-approve minor updates"
+    if:
+      author: "dependabot[bot]"
+      semverLevel: "minor"
+    action:
+      autoApprove: true
+      # No auto-merge - requires manual merge
+
+  - name: "Dependabot major"
+    description: "Major updates need review"
+    if:
+      author: "dependabot[bot]"
+      semverLevel: "major"
+    require:
+      approvals: 1
+      fromOwners: true
+```
+
+### Example 4: Documentation Fast-Track
+
+Auto-approve documentation changes:
+
+```yaml
+rules:
+  - name: "Documentation only"
+    if:
+      paths:
+        - "docs/**"
+        - "*.md"
+      excludePaths:
+        - "SECURITY.md"
+      maxLocChanged: 100
+    action:
+      autoApprove: true
+```
+
+### Example 5: Emergency Hotfix Process
+
+Fast-track for urgent fixes:
+
+```yaml
+rules:
+  - name: "Emergency hotfix"
+    if:
+      labels:
+        - "hotfix"
+        - "urgent"
+    require:
+      approvals: 1
+      users:
+        - "on-call-engineer"
+```
+
+## Best Practices
+
+### 1. Start Conservative
+
+Begin with stricter rules and relax them over time:
+
+```yaml
+# Good starting point
+rules:
+  - name: "Default policy"
+    require:
+      approvals: 1
+      fromOwners: true
+```
+
+### 2. Use Descriptive Names
+
+Make rules self-documenting:
+
+```yaml
+# Good
+- name: "Dependabot patch auto-merge"
+
+# Bad
+- name: "Rule 1"
+```
+
+### 3. Order Rules by Specificity
+
+Place more specific rules first:
+
+```yaml
+rules:
+  # Specific: Infrastructure
+  - name: "Infrastructure changes"
+    if:
+      paths: ["infra/**"]
+    require:
+      approvals: 2
+
+  # General: Everything else
+  - name: "Standard review"
+    require:
+      approvals: 1
+```
+
+### 4. Use Exclusions Wisely
+
+Combine positive and negative conditions:
+
+```yaml
+- name: "Fast-track small changes"
+  if:
+    maxLocChanged: 10
+    excludePaths:
+      - "infra/**"      # Except infrastructure
+      - "secrets/**"    # Except secrets
+      - "*.sql"         # Except database migrations
+```
+
+### 5. Test Incrementally
+
+Add one rule at a time and observe behavior before adding more.
+
+### 6. Document Complex Rules
+
+Use descriptions to explain intent:
+
+```yaml
+- name: "Security sensitive files"
+  description: "Files containing secrets or credentials require security team approval"
+  if:
+    paths:
+      - "secrets/**"
+      - "config/credentials/**"
+  require:
+    teams:
+      - "security-team"
+```
+
+### 7. Validate Your Config
+
+Always validate before pushing:
+
+```bash
+yarn validate:config
+```
+
+### 8. Monitor Rule Effectiveness
+
+Track which rules match most often and adjust accordingly.
+
+## Troubleshooting
+
+### Rule Not Matching
+
+1. Check the logs in PR checks for evaluation details
+2. Verify all conditions are met (they use AND logic)
+3. Ensure glob patterns are correct (test with double asterisks for subdirectories)
+4. Confirm semver detection worked (check PR title format)
+
+### Auto-Approve Not Working
+
+1. Verify the app has write permissions
+2. Check that the rule matched (look at check details)
+3. Ensure no other branch protection rules are blocking
+
+### Auto-Merge Not Working
+
+1. Confirm all required checks are passing
+2. Verify repository has auto-merge enabled
+3. Check that all approval requirements are met
+4. Look for branch protection rules that might conflict
+
+## Next Steps
+
+- [Vision & Roadmap](vision.md) - Future features
+- [Architecture](architecture.md) - How it works
+- [Schema Reference](../schema/README.md) - Full validation schema
