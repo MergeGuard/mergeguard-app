@@ -1,0 +1,157 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/mvtavares/review-stack/schema/reviewstack.schema.json",
+  "title": "ReviewStack Configuration",
+  "description": "Configuration schema for ReviewStack - a GitHub App for conditional PR review automation",
+  "type": "object",
+  "required": ["rules"],
+  "properties": {
+    "rules": {
+      "type": "array",
+      "description": "List of review rules to evaluate for pull requests",
+      "items": {
+        "$ref": "#/definitions/rule"
+      }
+    }
+  },
+  "definitions": {
+    "rule": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Unique name for this rule",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable description of what this rule does"
+        },
+        "if": {
+          "$ref": "#/definitions/ruleConditions",
+          "description": "Conditions that must be met for this rule to match"
+        },
+        "require": {
+          "$ref": "#/definitions/ruleRequirements",
+          "description": "Requirements that must be satisfied for the PR to pass this rule"
+        },
+        "action": {
+          "$ref": "#/definitions/ruleActions",
+          "description": "Actions to take when this rule matches"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ruleConditions": {
+      "type": "object",
+      "properties": {
+        "maxLocChanged": {
+          "type": "integer",
+          "description": "Maximum lines of code changed (additions + deletions)",
+          "minimum": 0
+        },
+        "paths": {
+          "type": "array",
+          "description": "Glob patterns for files that must be modified (inclusive)",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "excludePaths": {
+          "type": "array",
+          "description": "Glob patterns for files that must NOT be modified (exclusive)",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "author": {
+          "type": "string",
+          "description": "GitHub username or bot name that must be the PR author",
+          "minLength": 1
+        },
+        "semverLevel": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": ["patch", "minor", "major"],
+              "description": "Single semver level - matches this level or lower"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["patch", "minor", "major"]
+              },
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "Array of semver levels - matches any of these levels or lower"
+            }
+          ],
+          "description": "Semver level(s) for dependency updates (detected from PR title)"
+        },
+        "labels": {
+          "type": "array",
+          "description": "PR labels that must all be present",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "ruleRequirements": {
+      "type": "object",
+      "properties": {
+        "approvals": {
+          "type": "integer",
+          "description": "Number of approvals required",
+          "minimum": 0
+        },
+        "fromOwners": {
+          "type": "boolean",
+          "description": "Whether approvals must come from code owners"
+        },
+        "teams": {
+          "type": "array",
+          "description": "GitHub teams that must approve",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "users": {
+          "type": "array",
+          "description": "GitHub users that must approve",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "ruleActions": {
+      "type": "object",
+      "properties": {
+        "autoApprove": {
+          "type": "boolean",
+          "description": "Automatically approve the PR when this rule matches"
+        },
+        "autoMerge": {
+          "type": "boolean",
+          "description": "Automatically merge the PR when this rule matches and all requirements are met"
+        },
+        "mergeMethod": {
+          "type": "string",
+          "enum": ["merge", "squash", "rebase"],
+          "description": "Merge method to use for auto-merge"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,5 +1,19 @@
 import { evaluateRules, PullRequestEvaluationContext } from '../src/rules';
-import { Rule } from '../src/config';
+import { Rule, SemverLevel } from '../src/config';
+
+// Helper to create a default context with required fields
+function createContext(overrides: Partial<PullRequestEvaluationContext> = {}): PullRequestEvaluationContext {
+  return {
+    totalLocChanged: 0,
+    files: [],
+    labels: [],
+    author: 'developer',
+    approvals: new Set(),
+    title: 'Test PR',
+    semverLevel: null,
+    ...overrides,
+  };
+}
 
 describe('evaluateRules', () => {
   describe('Small change - fast path rule', () => {
@@ -17,13 +31,13 @@ describe('evaluateRules', () => {
     };
 
     it('should match when LOC is within limit and paths are not excluded', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 3,
         files: ['src/utils.ts'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([smallChangeRule], context);
 
@@ -33,13 +47,13 @@ describe('evaluateRules', () => {
     });
 
     it('should not match when LOC exceeds limit', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 10,
         files: ['src/utils.ts'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([smallChangeRule], context);
 
@@ -47,13 +61,13 @@ describe('evaluateRules', () => {
     });
 
     it('should not match when paths are in excluded directories', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 3,
         files: ['infra/terraform/main.tf'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([smallChangeRule], context);
 
@@ -61,13 +75,13 @@ describe('evaluateRules', () => {
     });
 
     it('should not match when secrets path is modified', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 2,
         files: ['secrets/production.env'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([smallChangeRule], context);
 
@@ -75,13 +89,13 @@ describe('evaluateRules', () => {
     });
 
     it('should require approval when matched but no approvals present', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 3,
         files: ['src/utils.ts'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([smallChangeRule], context);
 
@@ -93,13 +107,13 @@ describe('evaluateRules', () => {
     });
 
     it('should be satisfied when approval is present', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 3,
         files: ['src/utils.ts'],
         labels: [],
         author: 'developer',
         approvals: new Set(['owner']),
-      };
+      });
 
       const [result] = evaluateRules([smallChangeRule], context);
 
@@ -124,13 +138,13 @@ describe('evaluateRules', () => {
     };
 
     it('should match when infra files are modified', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 50,
         files: ['infra/terraform/main.tf', 'infra/terraform/variables.tf'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([infraRule], context);
 
@@ -139,13 +153,13 @@ describe('evaluateRules', () => {
     });
 
     it('should match when k8s files are modified', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 30,
         files: ['k8s/deployment.yaml'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([infraRule], context);
 
@@ -153,13 +167,13 @@ describe('evaluateRules', () => {
     });
 
     it('should match when GitHub workflow files are modified', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 20,
         files: ['.github/workflows/ci.yml'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([infraRule], context);
 
@@ -167,13 +181,13 @@ describe('evaluateRules', () => {
     });
 
     it('should not match when only source files are modified', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 100,
         files: ['src/app.ts', 'src/utils.ts'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([infraRule], context);
 
@@ -181,13 +195,13 @@ describe('evaluateRules', () => {
     });
 
     it('should require 2 approvals when matched', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 50,
         files: ['infra/terraform/main.tf'],
         labels: [],
         author: 'developer',
         approvals: new Set(['reviewer1']),
-      };
+      });
 
       const [result] = evaluateRules([infraRule], context);
 
@@ -200,13 +214,13 @@ describe('evaluateRules', () => {
     });
 
     it('should require team approval', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 50,
         files: ['infra/terraform/main.tf'],
         labels: [],
         author: 'developer',
         approvals: new Set(['reviewer1', 'reviewer2']),
-      };
+      });
 
       const [result] = evaluateRules([infraRule], context);
 
@@ -235,13 +249,13 @@ describe('evaluateRules', () => {
     it('should not match due to semverLevel not being implemented', () => {
       // The semverLevel check causes the rule to not match
       // because semver parsing requires dependency metadata
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 6,
         files: ['package.json', 'yarn.lock'],
         labels: [],
         author: 'dependabot[bot]',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([dependabotRule], context);
 
@@ -262,13 +276,13 @@ describe('evaluateRules', () => {
         },
       };
 
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 6,
         files: ['package.json', 'yarn.lock'],
         labels: [],
         author: 'dependabot[bot]',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([authorOnlyRule], context);
 
@@ -284,17 +298,132 @@ describe('evaluateRules', () => {
         },
       };
 
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 6,
         files: ['package.json', 'yarn.lock'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([authorOnlyRule], context);
 
       expect(result.matched).toBe(false);
+    });
+
+    it('should match author-only rule for any dependabot update regardless of semver level', () => {
+      const authorOnlyRule: Rule = {
+        name: 'Dependabot updates',
+        if: {
+          author: 'dependabot[bot]',
+        },
+        action: {
+          autoApprove: true,
+        },
+      };
+
+      // Test major update
+      const majorContext = createContext({
+        author: 'dependabot[bot]',
+        semverLevel: 'major',
+        title: 'Bump axios from 1.0.0 to 2.0.0',
+      });
+      const [majorResult] = evaluateRules([authorOnlyRule], majorContext);
+      expect(majorResult.matched).toBe(true);
+
+      // Test minor update
+      const minorContext = createContext({
+        author: 'dependabot[bot]',
+        semverLevel: 'minor',
+        title: 'Bump axios from 1.0.0 to 1.1.0',
+      });
+      const [minorResult] = evaluateRules([authorOnlyRule], minorContext);
+      expect(minorResult.matched).toBe(true);
+
+      // Test patch update
+      const patchContext = createContext({
+        author: 'dependabot[bot]',
+        semverLevel: 'patch',
+        title: 'Bump axios from 1.0.0 to 1.0.1',
+      });
+      const [patchResult] = evaluateRules([authorOnlyRule], patchContext);
+      expect(patchResult.matched).toBe(true);
+    });
+  });
+
+  describe('semverLevel with array values', () => {
+    it('should match when detected level is in the array', () => {
+      const rule: Rule = {
+        name: 'Minor or patch updates',
+        if: {
+          semverLevel: ['patch', 'minor'],
+        },
+      };
+
+      const patchContext = createContext({
+        semverLevel: 'patch',
+      });
+
+      const [patchResult] = evaluateRules([rule], patchContext);
+      expect(patchResult.matched).toBe(true);
+
+      const minorContext = createContext({
+        semverLevel: 'minor',
+      });
+
+      const [minorResult] = evaluateRules([rule], minorContext);
+      expect(minorResult.matched).toBe(true);
+    });
+
+    it('should not match when detected level is not in the array', () => {
+      const rule: Rule = {
+        name: 'Minor or patch updates only',
+        if: {
+          semverLevel: ['patch', 'minor'],
+        },
+      };
+
+      const majorContext = createContext({
+        semverLevel: 'major',
+      });
+
+      const [result] = evaluateRules([rule], majorContext);
+      expect(result.matched).toBe(false);
+    });
+
+    it('should match patch for array with only minor', () => {
+      const rule: Rule = {
+        name: 'Minor or lower',
+        if: {
+          semverLevel: ['minor'],
+        },
+      };
+
+      const patchContext = createContext({
+        semverLevel: 'patch',
+      });
+
+      const [result] = evaluateRules([rule], patchContext);
+      expect(result.matched).toBe(true);
+    });
+
+    it('should show correct reason message for array values', () => {
+      const rule: Rule = {
+        name: 'Minor or patch updates',
+        if: {
+          semverLevel: ['patch', 'minor'],
+        },
+      };
+
+      const context = createContext({
+        semverLevel: 'patch',
+      });
+
+      const [result] = evaluateRules([rule], context);
+      expect(result.matched).toBe(true);
+      expect(result.matchReasons).toContainEqual(
+        expect.stringContaining('patch or minor')
+      );
     });
   });
 
@@ -310,13 +439,13 @@ describe('evaluateRules', () => {
     };
 
     it('should match when all required labels are present', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 50,
         files: ['src/fix.ts'],
         labels: ['hotfix', 'urgent', 'bug'],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([labelRule], context);
 
@@ -325,13 +454,13 @@ describe('evaluateRules', () => {
     });
 
     it('should not match when some labels are missing', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 50,
         files: ['src/fix.ts'],
         labels: ['hotfix'],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([labelRule], context);
 
@@ -339,13 +468,13 @@ describe('evaluateRules', () => {
     });
 
     it('should not match when no labels are present', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 50,
         files: ['src/fix.ts'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([labelRule], context);
 
@@ -363,13 +492,13 @@ describe('evaluateRules', () => {
     };
 
     it('should require specific users to approve', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 100,
         files: ['src/sensitive.ts'],
         labels: [],
         author: 'developer',
         approvals: new Set(['random-user']),
-      };
+      });
 
       const [result] = evaluateRules([userApprovalRule], context);
 
@@ -380,13 +509,13 @@ describe('evaluateRules', () => {
     });
 
     it('should track partial user approvals', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 100,
         files: ['src/sensitive.ts'],
         labels: [],
         author: 'developer',
         approvals: new Set(['lead-dev', 'random-user']),
-      };
+      });
 
       const [result] = evaluateRules([userApprovalRule], context);
 
@@ -397,13 +526,13 @@ describe('evaluateRules', () => {
     });
 
     it('should be satisfied when all required users approve', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 100,
         files: ['src/sensitive.ts'],
         labels: [],
         author: 'developer',
         approvals: new Set(['lead-dev', 'security-reviewer']),
-      };
+      });
 
       const [result] = evaluateRules([userApprovalRule], context);
 
@@ -429,13 +558,13 @@ describe('evaluateRules', () => {
     ];
 
     it('should evaluate all rules and return results for each', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 5,
         files: ['src/app.ts'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const results = evaluateRules(rules, context);
 
@@ -445,13 +574,13 @@ describe('evaluateRules', () => {
     });
 
     it('should show different approval requirements for different rules', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 5,
         files: ['src/app.ts'],
         labels: [],
         author: 'developer',
         approvals: new Set(['reviewer1']),
-      };
+      });
 
       const results = evaluateRules(rules, context);
 
@@ -474,13 +603,13 @@ describe('evaluateRules', () => {
     };
 
     it('should match any PR', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 500,
         files: ['anything.ts'],
         labels: [],
         author: 'anyone',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([catchAllRule], context);
 
@@ -497,13 +626,13 @@ describe('evaluateRules', () => {
     };
 
     it('should match but have no unmet reasons', () => {
-      const context: PullRequestEvaluationContext = {
+      const context = createContext({
         totalLocChanged: 100,
         files: ['docs/README.md'],
         labels: [],
         author: 'developer',
         approvals: new Set(),
-      };
+      });
 
       const [result] = evaluateRules([noRequirementsRule], context);
 

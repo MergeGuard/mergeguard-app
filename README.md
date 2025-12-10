@@ -1,206 +1,183 @@
-**ReviewStack: High-Level Overview and Feature Specification**
+# ReviewStack
 
----
+[![CI](https://github.com/mvtavares/review-stack/workflows/CI/badge.svg)](https://github.com/mvtavares/review-stack/actions/workflows/ci.yml)
+[![Dependabot](https://img.shields.io/badge/dependabot-enabled-blue?logo=dependabot)](https://github.com/mvtavares/review-stack/blob/main/.github/dependabot.yml)
 
-## Summary
-ReviewStack is a GitHub App designed to revolutionize the pull request (PR) review workflow by extending GitHub's native CODEOWNERS functionality. It enforces dynamic and configurable review policies, assigns reviewers intelligently, and communicates actively with developers and teams via GitHub and Slack. Built for engineering teams of any size, ReviewStack automates complex approval rules while maintaining transparency and reducing merge friction.
+A GitHub App for configurable pull request review automation. Enforce dynamic review policies, auto-approve trusted updates, and streamline your team's merge workflow.
 
----
+## Features
 
-## Vision
-To empower engineering teams with a smart, adaptive, and policy-driven code review automation tool that ensures code quality, fair review distribution, and timely collaboration—all seamlessly integrated into their existing GitHub and Slack workflows.
+✅ **Conditional Review Rules** - Define approval requirements based on:
+- Lines of code changed
+- File paths modified
+- PR labels and author
+- Dependency update types (semver levels)
 
----
+✅ **Auto-Approval** - Automatically approve PRs that match your criteria (e.g., small changes, Dependabot patches)
 
-## Key Capabilities
+✅ **GitHub Checks Integration** - Block merges until all conditions are met with native GitHub status checks
 
-### 1. **Smart Reviewer Assignment**
-- Supports CODEOWNERS and custom file-based ownership models.
-- Rotates reviewers per file or team based on round-robin or load-balanced logic.
-- Pulls rotation configuration from static files or external APIs.
-- Dynamically skips reviewers marked on vacation or away (Slack status integration).
+✅ **Validated Configuration** - JSON Schema validation ensures your config is always correct
 
-### 2. **Enforce Review Policies**
-- Require one or more reviewers per PR based on custom rules.
-- Enforce AND-logic for CODEOWNERS (e.g. all listed reviewers must approve).
-- Enforce team reviews dynamically using external rules or APIs.
-- Enforce conditional logic based on:
-  - Lines of Code (LOC) changed.
-  - Types or paths of files modified.
-  - PR metadata (e.g. labels, author).
-  - Source (e.g. Dependabot, Renovate).
+## Quick Start
 
-### 3. **Merge Readiness Validation**
-- Posts a dynamic comment on each PR summarizing what's needed for merge (e.g. remaining reviewers, failing checks).
-- Uses GitHub Check Runs to block merges until all conditions are met.
-- Re-evaluates checks on PR updates, new commits, or manual triggers.
+### 1. Install the App
 
-### 4. **Dependabot Auto-Approval**
-- Optionally approve or auto-merge patch-level updates from Dependabot.
-- Fully configurable by update type, scope, or content.
+[Install ReviewStack](https://github.com/apps/reviewstack) on your GitHub repository (coming soon)
 
-### 5. **Slack Integration (First-Class)**
-- Notifies assigned reviewers via Slack direct messages or channels.
-- Alerts teams when reviews are pending, stale, or completed.
-- Honors Slack "OOO" or "Do Not Disturb" status to rotate around unavailable users.
-- Optional commands via Slack to reassign, defer, or acknowledge reviews.
+### 2. Create Configuration
 
-### 6. **Pull Request Dependency Management**
-
-#### 6.1 **Stacked PR Awareness (Linearization)**
-- Automatically detects when a PR is stacked on top of another (via base branch).
-- Enforces merge order by preventing child PRs from merging before parents.
-- Adds status checks and comments like: `ReviewStack: waiting for #123 to merge`.
-- Optional visualization of stack depth (e.g., "Stack position: 2 of 4").
-- Re-evaluates child PRs when parents are merged.
-
-#### 6.2 **Auto-Merge on Parent Merge**
-- Allows dependent PRs to automatically merge after their parent PR merges.
-- Requires all checks to pass on the dependent PR.
-- Configurable via YAML to control merge method and label scoping.
+Add `.github/reviewstack.yml` to your repository:
 
 ```yaml
-reviewStack:
-  autoMerge:
-    enabled: true
-    requireChecks: true
-    allowLabels:
-      - "auto-merge"
+rules:
+  - name: "Small changes"
+    description: "Fast-track small changes"
+    if:
+      maxLocChanged: 10
+      excludePaths:
+        - "infra/**"
+    action:
+      autoApprove: true
+
+  - name: "Dependabot patches"
+    description: "Auto-approve patch updates"
+    if:
+      author: "dependabot[bot]"
+      semverLevel: ["patch", "minor"]
+    action:
+      autoApprove: true
+      autoMerge: true
+      mergeMethod: "squash"
+```
+
+### 3. That's It!
+
+ReviewStack will now automatically evaluate your pull requests and apply the configured rules.
+
+## Configuration Reference
+
+### Rule Structure
+
+```yaml
+rules:
+  - name: "Rule name"           # Required
+    description: "Description"  # Optional
+    if: { ... }                 # Optional: Conditions
+    require: { ... }            # Optional: Requirements
+    action: { ... }             # Optional: Actions
+```
+
+### Conditions (`if`)
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `maxLocChanged` | number | Maximum lines of code changed |
+| `paths` | string[] | Glob patterns for files to include |
+| `excludePaths` | string[] | Glob patterns for files to exclude |
+| `author` | string | GitHub username (e.g., `"dependabot[bot]"`) |
+| `semverLevel` | string \| string[] | `"patch"`, `"minor"`, `"major"`, or array |
+| `labels` | string[] | Required PR labels |
+
+### Requirements (`require`)
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `approvals` | number | Number of required approvals |
+| `fromOwners` | boolean | Require approvals from CODEOWNERS |
+| `teams` | string[] | Required team approvals |
+| `users` | string[] | Required user approvals |
+
+### Actions (`action`)
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `autoApprove` | boolean | Auto-approve when rule matches |
+| `autoMerge` | boolean | Auto-merge when requirements met |
+| `mergeMethod` | string | `"merge"`, `"squash"`, or `"rebase"` |
+
+## Examples
+
+### Small Changes Fast-Track
+
+```yaml
+- name: "Small changes"
+  if:
+    maxLocChanged: 5
+    excludePaths:
+      - "infra/**"
+      - "secrets/**"
+  action:
+    autoApprove: true
+```
+
+### Critical Infrastructure Changes
+
+```yaml
+- name: "Infrastructure changes"
+  if:
+    paths:
+      - "infra/**"
+      - ".github/workflows/**"
+  require:
+    approvals: 2
+    teams:
+      - "platform-team"
+```
+
+### Dependabot Auto-Merge
+
+```yaml
+- name: "Dependabot updates"
+  if:
+    author: "dependabot[bot]"
+    semverLevel: ["patch", "minor"]
+  action:
+    autoApprove: true
+    autoMerge: true
     mergeMethod: "squash"
 ```
 
-- Useful for stacked PRs, bots, or time-sensitive changes.
-- Compatible with `Depends on #PR` syntax or base-branch inference.
+## Documentation
 
-### 7. **Configuration & Workflow Examples**
+- **[Configuration Guide](docs/configuration.md)** - Complete reference with examples
+- [Vision & Roadmap](docs/vision.md) - Long-term goals and planned features
+- [Architecture](docs/architecture.md) - Code structure and design
+- [Configuration Schema](schema/README.md) - JSON Schema reference and validation
+- [Contributing](CONTRIBUTING.md) - Development setup and guidelines
 
-#### 7.1 Basic YAML-style Policy Rules
+## Development
 
-```yaml
-reviewStack:
-  rules:
-    - name: "Small change – fast path"
-      description: "Tiny changes can be merged with a single owner review."
-      if:
-        maxLocChanged: 5
-        excludePaths:
-          - "infra/**"
-          - "secrets/**"
-      require:
-        approvals: 1
-        fromOwners: true
+```bash
+# Install dependencies
+yarn install
 
-    - name: "Infrastructure and critical workflows"
-      description: "Critical areas always need 2 approvals, including platform."
-      if:
-        paths:
-          - "infra/**"
-          - "k8s/**"
-          - ".github/workflows/**"
-      require:
-        approvals: 2
-        teams:
-          - "platform-team"
+# Run tests
+yarn test
 
-    - name: "Dependabot patch updates"
-      description: "Patch-level dependency updates can be auto-approved and auto-merged."
-      if:
-        author: "dependabot[bot]"
-        semverLevel: "patch"   # patch, minor, or major
-      action:
-        autoApprove: true
-        autoMerge: true
-        mergeMethod: "squash"
+# Validate config
+yarn validate:config
+
+# Build
+yarn build
+
+# Start in dev mode
+yarn dev
 ```
 
-#### 7.2 Reviewer Rotation Configuration
+## Configuration Validation
 
-```yaml
-reviewStack:
-  ownership:
-    - path: "services/wallet/**"
-      team: "wallet-squad"
-      rotation:
-        strategy: "round_robin"   # or "least_loaded"
-        members:
-          - github: "alice"
-            slack: "@alice"
-          - github: "bob"
-            slack: "@bob"
-          - github: "carol"
-            slack: "@carol"
-        availability:
-          source: "slack"          # use Slack presence / status
-          outOfOfficeEmojis:
-            - ":palm_tree:"
-            - ":beach_umbrella:"
+Your configuration is validated automatically during build and CI. To validate manually:
+
+```bash
+yarn validate:config
 ```
 
-#### 7.3 Example PR Flow
+## License
 
-1. A developer opens a PR touching `services/wallet/api/handler.go`.
-2. ReviewStack parses CODEOWNERS and the policy file, finds the `wallet-squad` rule.
-3. It selects `@alice` as the next reviewer in the rotation (skipping anyone marked OOO in Slack).
-4. It posts a GitHub PR comment and a Slack DM to `@alice` with a summary and a link to the PR.
-5. Once the required approvals are collected and checks are green, the ReviewStack status check turns green, making the PR mergeable.
+[MIT](LICENSE)
 
-### 8. **Visual Examples & Slack Integration Mockups**
+## Support
 
-> These are illustrative wireframes that product/design can turn into final assets.
-
-#### 8.1 Slack Direct Message – New Review Assigned
-
-![Slack DM – New review assigned](images/slack-review-assigned.png)
-
-```text
-ReviewStack 
-You have been assigned to review PR #3421 in repo bitso/services-wallet.
-
-Title: Add new withdrawal limit validation
-Author: @jdoe
-Files changed: 4
-Required approvals: 2 (you are 1 of 2)
-
-Actions:
-• View PR
-• Mark as "Looking now"
-• Reassign to rotation
-```
-
-#### 8.2 Slack Channel Notification – Stale Reviews
-
-![Slack channel – Stale reviews summary](images/slack-stale-reviews.png)
-
-```text
-ReviewStack – Daily review digest
-
-Open PRs waiting on wallet-squad:
-• #3412 – "Refactor limits service" (waiting 2 days, reviewers: @alice)
-• #3430 – "Fix rounding bug" (waiting 1 day, reviewers: @bob, @carol)
-
-Tip: Use /reviewstack reassign #3412 to rotate this PR to the next reviewer.
-```
-
-#### 8.3 GitHub PR Comment – Merge Readiness Checklist
-
-![GitHub PR – Merge readiness checklist](images/github-merge-checklist.png)
-
-```markdown
-### ReviewStack – Merge readiness
-
-- [x] All required checks passed (CI, security, lint)
-- [x] Rule: "Small change – fast path" matched
-- [ ] Approvals from CODEOWNERS (1/2)
-  - [x] @alice
-  - [ ] @bob
-
-Once all items are checked, this PR becomes mergeable according to your team policy.
-```
-
----
-
-**ReviewStack aims to turn PR review from a blocker into a smart, fluid, and automated step in the developer workflow.**
-
-## Contributing
-
-See `CONTRIBUTING.md` for local development setup and contribution guidelines.
+- [Report an Issue](https://github.com/mvtavares/review-stack/issues)
+- [Discussions](https://github.com/mvtavares/review-stack/discussions)

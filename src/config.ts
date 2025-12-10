@@ -9,7 +9,7 @@ export interface RuleConditions {
   paths?: string[];
   excludePaths?: string[];
   author?: string;
-  semverLevel?: SemverLevel;
+  semverLevel?: SemverLevel | SemverLevel[];
   labels?: string[];
 }
 
