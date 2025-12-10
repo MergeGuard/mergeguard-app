@@ -31,5 +31,6 @@ rules:
                            # Array value: ["patch", "minor"] (allows only specified levels or lower)
     action:
       autoApprove: true
-      autoMerge: true
-      mergeMethod: "squash"
+      autoMerge:
+        requireChecks: true    # Wait for all checks to pass before merging (default: true)
+        mergeMethod: "squash"  # Use squash merge (default: repository setting)

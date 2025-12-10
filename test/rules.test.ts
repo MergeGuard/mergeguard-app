@@ -241,8 +241,10 @@ describe('evaluateRules', () => {
       },
       action: {
         autoApprove: true,
-        autoMerge: true,
-        mergeMethod: 'squash',
+        autoMerge: {
+          requireChecks: true,
+          mergeMethod: 'squash',
+        },
       },
     };
 
@@ -272,7 +274,9 @@ describe('evaluateRules', () => {
         },
         action: {
           autoApprove: true,
-          autoMerge: true,
+          autoMerge: {
+            requireChecks: true,
+          },
         },
       };
 

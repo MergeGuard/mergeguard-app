@@ -284,37 +284,37 @@ action:
 
 ### `autoMerge`
 
-Automatically merge the PR when all requirements are met.
+Automatically merge the PR when all requirements are met. If present, auto-merge is enabled.
 
 ```yaml
 action:
-  autoMerge: true
-  mergeMethod: "squash"  # Optional: defaults to repository setting
+  autoMerge:
+    requireChecks: true    # Optional: require all checks to pass (default: true)
+    mergeMethod: "squash"  # Optional: merge method (default: repository setting)
 ```
 
+**Properties:**
+- `requireChecks` - Whether to require all status checks to pass before merging (default: `true`)
+- `mergeMethod` - Merge method: `"merge"`, `"squash"`, or `"rebase"` (default: repository's default)
+
 **Prerequisites:**
-- All required checks must pass
 - All approval requirements must be met
-- Auto-merge must be enabled in repository settings
+- If `requireChecks: true`, all required checks must pass
+- Branch protection rules must allow the merge
 
 **Use cases:**
 - Fully automated bot updates
 - Fast-track emergency fixes
 - Scheduled releases
 
-### `mergeMethod`
-
-Method to use for auto-merge.
-
+**Example - Auto-merge without waiting for checks:**
 ```yaml
 action:
-  mergeMethod: "squash"  # "merge", "squash", or "rebase"
+  autoApprove: true
+  autoMerge:
+    requireChecks: false  # Merge immediately after approval
+    mergeMethod: "squash"
 ```
-
-**Methods:**
-- `"merge"` - Standard merge commit
-- `"squash"` - Squash all commits into one
-- `"rebase"` - Rebase and merge
 
 ## Advanced Examples
 
@@ -387,8 +387,9 @@ rules:
       semverLevel: "patch"
     action:
       autoApprove: true
-      autoMerge: true
-      mergeMethod: "squash"
+      autoMerge:
+        requireChecks: true
+        mergeMethod: "squash"
 
   - name: "Dependabot minor"
     description: "Auto-approve minor updates"
