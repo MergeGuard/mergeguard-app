@@ -98,18 +98,29 @@ function matchesConditions(
     if (!matchesSemverLevel(pr.semverLevel, conditions.semverLevel)) {
       return false;
     }
-    reasons.push(`Semver level matches: ${pr.semverLevel} (required: ${conditions.semverLevel} or lower)`);
+    const requiredDisplay = Array.isArray(conditions.semverLevel) 
+      ? conditions.semverLevel.join(' or ') 
+      : `${conditions.semverLevel} or lower`;
+    reasons.push(`Semver level matches ${pr.semverLevel} (required: ${requiredDisplay})`);
   }
 
   return true;
 }
 
 /**
- * Checks if the detected semver level matches or is less severe than the required level.
- * e.g., if semverLevel condition is "minor", both "patch" and "minor" match, but "major" does not.
+ * Checks if the detected semver level matches the required level(s).
+ * If required is a single value: matches that level or lower (e.g., "minor" matches "patch" and "minor")
+ * If required is an array: matches if detected level is in the array or lower than any value in the array
  */
-function matchesSemverLevel(detected: 'patch' | 'minor' | 'major', required: 'patch' | 'minor' | 'major'): boolean {
+function matchesSemverLevel(detected: 'patch' | 'minor' | 'major', required: 'patch' | 'minor' | 'major' | ('patch' | 'minor' | 'major')[]): boolean {
   const levels = { patch: 1, minor: 2, major: 3 };
+  
+  // If required is an array, check if detected level matches any of the values
+  if (Array.isArray(required)) {
+    return required.some(level => levels[detected] <= levels[level]);
+  }
+  
+  // Single value: match if detected is less than or equal to required
   return levels[detected] <= levels[required];
 }
 

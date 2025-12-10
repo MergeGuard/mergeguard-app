@@ -312,6 +312,82 @@ describe('evaluateRules', () => {
     });
   });
 
+  describe('semverLevel with array values', () => {
+    it('should match when detected level is in the array', () => {
+      const rule: Rule = {
+        name: 'Minor or patch updates',
+        if: {
+          semverLevel: ['patch', 'minor'],
+        },
+      };
+
+      const patchContext = createContext({
+        semverLevel: 'patch',
+      });
+
+      const [patchResult] = evaluateRules([rule], patchContext);
+      expect(patchResult.matched).toBe(true);
+
+      const minorContext = createContext({
+        semverLevel: 'minor',
+      });
+
+      const [minorResult] = evaluateRules([rule], minorContext);
+      expect(minorResult.matched).toBe(true);
+    });
+
+    it('should not match when detected level is not in the array', () => {
+      const rule: Rule = {
+        name: 'Minor or patch updates only',
+        if: {
+          semverLevel: ['patch', 'minor'],
+        },
+      };
+
+      const majorContext = createContext({
+        semverLevel: 'major',
+      });
+
+      const [result] = evaluateRules([rule], majorContext);
+      expect(result.matched).toBe(false);
+    });
+
+    it('should match patch for array with only minor', () => {
+      const rule: Rule = {
+        name: 'Minor or lower',
+        if: {
+          semverLevel: ['minor'],
+        },
+      };
+
+      const patchContext = createContext({
+        semverLevel: 'patch',
+      });
+
+      const [result] = evaluateRules([rule], patchContext);
+      expect(result.matched).toBe(true);
+    });
+
+    it('should show correct reason message for array values', () => {
+      const rule: Rule = {
+        name: 'Minor or patch updates',
+        if: {
+          semverLevel: ['patch', 'minor'],
+        },
+      };
+
+      const context = createContext({
+        semverLevel: 'patch',
+      });
+
+      const [result] = evaluateRules([rule], context);
+      expect(result.matched).toBe(true);
+      expect(result.matchReasons).toContainEqual(
+        expect.stringContaining('patch or minor')
+      );
+    });
+  });
+
   describe('Label-based rules', () => {
     const labelRule: Rule = {
       name: 'Hotfix rule',
