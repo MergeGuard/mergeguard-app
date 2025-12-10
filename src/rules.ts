@@ -1,13 +1,9 @@
 import { minimatch } from 'minimatch';
 import { Rule, RuleConditions, RuleRequirements } from './config';
+import { PullRequestContext } from './context';
 
-export interface PullRequestEvaluationContext {
-  totalLocChanged: number;
-  files: string[];
-  labels: string[];
-  author: string;
-  approvals: Set<string>;
-}
+// Re-export for backwards compatibility with tests
+export type PullRequestEvaluationContext = PullRequestContext;
 
 export interface RuleEvaluation {
   rule: Rule;
@@ -20,12 +16,12 @@ export interface RuleEvaluation {
 
 export function evaluateRules(
   rules: Rule[],
-  pr: PullRequestEvaluationContext,
+  pr: PullRequestContext,
 ): RuleEvaluation[] {
   return rules.map((rule) => evaluateRule(rule, pr));
 }
 
-function evaluateRule(rule: Rule, pr: PullRequestEvaluationContext): RuleEvaluation {
+function evaluateRule(rule: Rule, pr: PullRequestContext): RuleEvaluation {
   const matchReasons: string[] = [];
 
   if (!matchesConditions(rule.if, pr, matchReasons)) {
@@ -54,7 +50,7 @@ function evaluateRule(rule: Rule, pr: PullRequestEvaluationContext): RuleEvaluat
 
 function matchesConditions(
   conditions: RuleConditions | undefined,
-  pr: PullRequestEvaluationContext,
+  pr: PullRequestContext,
   reasons: string[],
 ): boolean {
   if (!conditions) return true;
@@ -118,7 +114,7 @@ function matchPaths(
   return { includeMatched, excludeMatched };
 }
 
-function buildUnmetReasons(requirements: RuleRequirements | undefined, pr: PullRequestEvaluationContext): string[] {
+function buildUnmetReasons(requirements: RuleRequirements | undefined, pr: PullRequestContext): string[] {
   if (!requirements) return [];
 
   const unmet: string[] = [];
