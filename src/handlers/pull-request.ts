@@ -89,6 +89,7 @@ function logEvaluationContext(
       labels: prContext.labels,
       author: prContext.author,
       approvals: Array.from(prContext.approvals),
+      semverLevel: prContext.semverLevel,
     },
     'Evaluation context built',
   );

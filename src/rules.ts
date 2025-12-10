@@ -91,11 +91,26 @@ function matchesConditions(
   }
 
   if (conditions.semverLevel) {
-    // SemVer matching requires dependency metadata; skip rule when unavailable.
-    return false;
+    if (!pr.semverLevel) {
+      // Could not detect semver level from PR title
+      return false;
+    }
+    if (!matchesSemverLevel(pr.semverLevel, conditions.semverLevel)) {
+      return false;
+    }
+    reasons.push(`Semver level matches: ${pr.semverLevel} (required: ${conditions.semverLevel} or lower)`);
   }
 
   return true;
+}
+
+/**
+ * Checks if the detected semver level matches or is less severe than the required level.
+ * e.g., if semverLevel condition is "minor", both "patch" and "minor" match, but "major" does not.
+ */
+function matchesSemverLevel(detected: 'patch' | 'minor' | 'major', required: 'patch' | 'minor' | 'major'): boolean {
+  const levels = { patch: 1, minor: 2, major: 3 };
+  return levels[detected] <= levels[required];
 }
 
 function matchPaths(
