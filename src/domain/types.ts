@@ -1,0 +1,42 @@
+/**
+ * Core domain types shared across GitHub and Slack integrations
+ */
+
+export interface PullRequest {
+  owner: string;
+  repo: string;
+  number: number;
+  title: string;
+  author: string;
+  state: 'open' | 'closed' | 'merged';
+  additions: number;
+  deletions: number;
+  labels: string[];
+  reviewers: string[];
+  approvals: string[];
+}
+
+export interface PullRequestIdentifier {
+  repo: string;
+  pull_number: number;
+  action: string;
+}
+
+export interface ApprovalResult {
+  success: boolean;
+  alreadyApproved: boolean;
+  error?: Error;
+}
+
+export interface MergeResult {
+  success: boolean;
+  merged: boolean;
+  error?: Error;
+  message?: string;
+}
+
+export interface CheckStatus {
+  name: string;
+  status: 'queued' | 'in_progress' | 'completed';
+  conclusion?: 'success' | 'failure' | 'neutral' | 'cancelled' | 'skipped' | 'timed_out' | 'action_required';
+}

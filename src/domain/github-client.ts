@@ -1,0 +1,205 @@
+import { Context } from 'probot';
+import { ApprovalResult, MergeResult, CheckStatus } from './types';
+
+type Octokit = Context['octokit'];
+
+/**
+ * GitHub client wrapper for domain operations.
+ * Abstracts GitHub API calls for easier testing and reuse across integrations.
+ */
+export class GitHubClient {
+  constructor(private octokit: Octokit) {}
+
+  /**
+   * Approve a pull request.
+   * Returns whether the PR was approved or was already approved.
+   */
+  async approvePullRequest(
+    owner: string,
+    repo: string,
+    pull_number: number,
+    message: string,
+    botUsername?: string,
+  ): Promise<ApprovalResult> {
+    try {
+      // Check if already approved
+      if (botUsername) {
+        const existingApproval = await this.hasApproved(owner, repo, pull_number, botUsername);
+        if (existingApproval) {
+          return {
+            success: true,
+            alreadyApproved: true,
+          };
+        }
+      }
+
+      // Create approval review
+      await this.octokit.rest.pulls.createReview({
+        owner,
+        repo,
+        pull_number,
+        event: 'APPROVE',
+        body: message,
+      });
+
+      return {
+        success: true,
+        alreadyApproved: false,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        alreadyApproved: false,
+        error: error as Error,
+      };
+    }
+  }
+
+  /**
+   * Check if a specific user has already approved the PR.
+   */
+  async hasApproved(
+    owner: string,
+    repo: string,
+    pull_number: number,
+    username: string,
+  ): Promise<boolean> {
+    const { data: reviews } = await this.octokit.rest.pulls.listReviews({
+      owner,
+      repo,
+      pull_number,
+    });
+
+    const latestReview = reviews
+      .filter((review) => review.user?.login === username)
+      .reverse()
+      .find((review) => review.state === 'APPROVED');
+
+    return !!latestReview;
+  }
+
+  /**
+   * Merge a pull request.
+   */
+  async mergePullRequest(
+    owner: string,
+    repo: string,
+    pull_number: number,
+    mergeMethod: 'merge' | 'squash' | 'rebase' = 'merge',
+  ): Promise<MergeResult> {
+    try {
+      await this.octokit.rest.pulls.merge({
+        owner,
+        repo,
+        pull_number,
+        merge_method: mergeMethod,
+      });
+
+      return {
+        success: true,
+        merged: true,
+        message: `PR merged successfully using ${mergeMethod}`,
+      };
+    } catch (error: any) {
+      const status = error?.status;
+      const message = error?.response?.data?.message || error?.message;
+
+      // Handle specific error cases
+      if (status === 405) {
+        return {
+          success: false,
+          merged: false,
+          error: error as Error,
+          message: 'PR is not mergeable (conflicts, required checks, or branch protection)',
+        };
+      }
+
+      if (status === 409) {
+        return {
+          success: false,
+          merged: false,
+          error: error as Error,
+          message: 'Head branch was modified. Review and try again',
+        };
+      }
+
+      if (status === 403) {
+        return {
+          success: false,
+          merged: false,
+          error: error as Error,
+          message: 'Insufficient permissions to merge (requires contents: write)',
+        };
+      }
+
+      return {
+        success: false,
+        merged: false,
+        error: error as Error,
+        message: message || 'Failed to merge PR',
+      };
+    }
+  }
+
+  /**
+   * Get all check runs for a specific commit.
+   */
+  async getCheckRuns(
+    owner: string,
+    repo: string,
+    ref: string,
+  ): Promise<CheckStatus[]> {
+    const { data } = await this.octokit.rest.checks.listForRef({
+      owner,
+      repo,
+      ref,
+    });
+
+    return data.check_runs.map((check) => ({
+      name: check.name,
+      status: check.status as 'queued' | 'in_progress' | 'completed',
+      conclusion: check.conclusion as any,
+    }));
+  }
+
+  /**
+   * Check if all required checks have passed.
+   */
+  async areChecksPassing(
+    owner: string,
+    repo: string,
+    ref: string,
+    excludeCheckNames: string[] = [],
+  ): Promise<boolean> {
+    const checks = await this.getCheckRuns(owner, repo, ref);
+
+    // Filter out excluded checks
+    const relevantChecks = checks.filter((check) => !excludeCheckNames.includes(check.name));
+
+    // All checks must be completed
+    const allCompleted = relevantChecks.every((check) => check.status === 'completed');
+    if (!allCompleted) {
+      return false;
+    }
+
+    // All completed checks must have passing conclusions
+    const passingConclusions = ['success', 'neutral', 'skipped'];
+    const allPassing = relevantChecks.every(
+      (check) => check.conclusion && passingConclusions.includes(check.conclusion),
+    );
+
+    return allPassing;
+  }
+
+  /**
+   * Get authenticated GitHub App information.
+   */
+  async getBotUsername(): Promise<string | undefined> {
+    try {
+      const { data: botUser } = await this.octokit.rest.apps.getAuthenticated();
+      return botUser?.slug ? `${botUser.slug}[bot]` : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+}
