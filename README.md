@@ -1,6 +1,6 @@
-# ReviewStack
-
-![ReviewStack](./docs/images/logo_compressed.png)
+<p align="center">
+  <img src="./docs/images/logo_compressed.png" alt="Review Stack" width="150"/>
+</p>
 
 
 [![CI](https://github.com/mvtavares/review-stack/workflows/CI/badge.svg)](https://github.com/mvtavares/review-stack/actions/workflows/ci.yml)
