@@ -5,10 +5,21 @@ rules:
     if:
       maxLocChanged: 5
       excludePaths:
-        - "infra/**"
-        - "secrets/**"
+        - "schema/**"
+        - ".github/workflows/**"
     action:
       autoApprove: true
+      autoMerge:
+        requireChecks: true
+
+  - name: "Schema changes needs 2 approvals"
+    description: "Schema changes needs 2 reviews."
+    if:
+      paths:
+        - "schema/**"
+        - ".github/workflows/**"
+    require:
+      approvals: 2
 
   - name: "Dependabot patch updates"
     description: "Patch-level dependency updates can be auto-approved and auto-merged."
