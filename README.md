@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/mvtavares/review-stack/workflows/CI/badge.svg)](https://github.com/mvtavares/review-stack/actions/workflows/ci.yml)
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-blue?logo=dependabot)](https://github.com/mvtavares/review-stack/blob/main/.github/dependabot.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 A GitHub App for configurable pull request review automation. Enforce dynamic review policies, auto-approve trusted updates, and streamline your team's merge workflow.
 
