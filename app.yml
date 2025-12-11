@@ -15,8 +15,8 @@ default_events:
 
 # Permissions required by the app
 default_permissions:
-  # Read repository contents to load .github/reviewstack.yml config
-  contents: read
+  # Write repository contents to merge pull requests (autoMerge feature)
+  contents: write
   # Read and write pull requests to post comments and request reviewers
   pull_requests: write
   # Read and write checks to create/update check runs for merge readiness

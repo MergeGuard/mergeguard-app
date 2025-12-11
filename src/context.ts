@@ -98,15 +98,18 @@ async function collectApprovals(
  * - "Update X requirement from ~1.0 to ~1.1" (minor)
  */
 export function detectSemverLevel(title: string): SemverLevel | null {
-  // Match patterns like "from 1.2.3 to 4.5.6" or "from ~1.2 to ~1.3"
-  const versionPattern = /from\s+[~^]?(\d+)\.(\d+)(?:\.(\d+))?\s+to\s+[~^]?(\d+)\.(\d+)(?:\.(\d+))?/i;
+  // Match patterns like:
+  // - "from 1.2.3 to 4.5.6" (full semver)
+  // - "from ~1.2 to ~1.3" (with range specifiers)
+  // - "from 4 to 6" (major version only, common in GitHub Actions)
+  const versionPattern = /from\s+[~^]?(\d+)(?:\.(\d+))?(?:\.(\d+))?\s+to\s+[~^]?(\d+)(?:\.(\d+))?(?:\.(\d+))?/i;
   const match = title.match(versionPattern);
 
   if (!match) {
     return null;
   }
 
-  const [, fromMajor, fromMinor, fromPatch = '0', toMajor, toMinor, toPatch = '0'] = match;
+  const [, fromMajor, fromMinor = '0', fromPatch = '0', toMajor, toMinor = '0', toPatch = '0'] = match;
 
   const from = {
     major: parseInt(fromMajor, 10),

@@ -51,7 +51,43 @@ export async function loadReviewStackConfig(
   path: string = DEFAULT_CONFIG_PATH,
 ): Promise<Config> {
   context.log.debug({ configPath: path }, 'Loading ReviewStack configuration');
-  const config = (await context.config<Config>(path, defaultConfig)) || defaultConfig;
+  
+  // Use context.config if available (pull_request events), otherwise fetch directly
+  let config: Config;
+  if (typeof context.config === 'function') {
+    config = (await context.config<Config>(path, defaultConfig)) || defaultConfig;
+  } else {
+    // Fallback for events that don't have context.config (like check_run)
+    try {
+      const repo = (context.payload as any).repository;
+      if (!repo) {
+        context.log.warn('No repository in payload, using default config');
+        return normalizeConfig(defaultConfig);
+      }
+      
+      const response = await context.octokit.rest.repos.getContent({
+        owner: repo.owner.login,
+        repo: repo.name,
+        path: `.github/${path}`,
+      });
+      
+      if ('content' in response.data) {
+        const content = Buffer.from(response.data.content, 'base64').toString('utf8');
+        const YAML = await import('yaml');
+        config = YAML.parse(content) as Config;
+      } else {
+        config = defaultConfig;
+      }
+    } catch (error: any) {
+      if (error.status === 404) {
+        context.log.debug({ configPath: path }, 'Config file not found, using defaults');
+        config = defaultConfig;
+      } else {
+        throw error;
+      }
+    }
+  }
+  
   const normalized = normalizeConfig(config);
   if (!normalized.rules.length) {
     context.log.info({ configPath: path }, 'ReviewStack config not found or empty');

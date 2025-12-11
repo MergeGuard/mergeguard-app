@@ -17,6 +17,7 @@ export async function executeActions(
 
 /**
  * Auto-approves the PR if any matched rule has autoApprove: true.
+ * Checks if the bot has already approved to avoid duplicate reviews.
  */
 async function executeAutoApprove(
   context: Context<'pull_request'>,
@@ -34,9 +35,33 @@ async function executeAutoApprove(
   const pull_number = context.payload.pull_request.number;
   const ruleNames = autoApproveRules.map((e) => e.rule.name);
 
-  context.log.info({ ...prIdentifier, rules: ruleNames }, 'Auto-approving PR based on matched rules');
-
+  // Check if ReviewStack has already approved this PR
   try {
+    const { data: reviews } = await context.octokit.rest.pulls.listReviews({
+      owner,
+      repo,
+      pull_number,
+    });
+
+    // Get the authenticated bot's username
+    const { data: botUser } = await context.octokit.rest.apps.getAuthenticated();
+    const botLogin = botUser?.slug ? `${botUser.slug}[bot]` : undefined;
+
+    // Find the latest review from this bot
+    const existingApproval = botLogin
+      ? reviews
+          .filter((review) => review.user?.login === botLogin)
+          .reverse() // Get latest first
+          .find((review) => review.state === 'APPROVED')
+      : undefined;
+
+    if (existingApproval) {
+      context.log.info(prIdentifier, 'PR already approved by ReviewStack, skipping duplicate approval');
+      return;
+    }
+
+    context.log.info({ ...prIdentifier, rules: ruleNames }, 'Auto-approving PR based on matched rules');
+
     await context.octokit.rest.pulls.createReview({
       owner,
       repo,

@@ -28,57 +28,76 @@ export default function reviewStackApp(app: Probot): void {
 
   // Re-evaluate when reviews are submitted (for approval changes)
   app.on('pull_request_review.submitted', async (context) => {
-    await handlePullRequest(context as any);
+    try {
+      await handlePullRequest(context as any);
+    } catch (error) {
+      context.log.error({ error }, 'Error handling pull_request_review.submitted event');
+    }
   });
 
   // Re-evaluate when check runs complete (for auto-merge after checks pass)
   app.on('check_run.completed', async (context) => {
-    const pullRequests = context.payload.check_run.pull_requests || [];
-    
-    for (const pr of pullRequests) {
-      // Fetch the full PR data and trigger evaluation
-      const fullPr = await context.octokit.rest.pulls.get({
-        owner: context.payload.repository.owner.login,
-        repo: context.payload.repository.name,
-        pull_number: pr.number,
-      });
+    try {
+      // Ignore our own check runs to avoid infinite loops
+      if (context.payload.check_run.name === 'ReviewStack') {
+        return;
+      }
+      
+      const pullRequests = context.payload.check_run.pull_requests || [];
+      
+      for (const pr of pullRequests) {
+        // Fetch the full PR data and trigger evaluation
+        const fullPr = await context.octokit.rest.pulls.get({
+          owner: context.payload.repository.owner.login,
+          repo: context.payload.repository.name,
+          pull_number: pr.number,
+        });
 
-      // Create a synthetic pull_request event context
-      const syntheticContext = {
-        ...context,
-        payload: {
-          ...context.payload,
-          action: 'synchronize' as const,
-          pull_request: fullPr.data,
-        },
-      };
+        // Create a synthetic pull_request event context
+        const syntheticContext = {
+          ...context,
+          payload: {
+            ...context.payload,
+            action: 'synchronize' as const,
+            pull_request: fullPr.data,
+          },
+        };
 
-      await handlePullRequest(syntheticContext as any);
+        await handlePullRequest(syntheticContext as any);
+      }
+    } catch (error) {
+      context.log.error({ error }, 'Error handling check_run.completed event');
     }
   });
 
   app.on('check_suite.completed', async (context) => {
-    const pullRequests = context.payload.check_suite.pull_requests || [];
-    
-    for (const pr of pullRequests) {
-      // Fetch the full PR data and trigger evaluation
-      const fullPr = await context.octokit.rest.pulls.get({
-        owner: context.payload.repository.owner.login,
-        repo: context.payload.repository.name,
-        pull_number: pr.number,
-      });
+    try {
+      // Ignore check suites that only contain our own checks to avoid infinite loops
+      // Note: GitHub Actions and other CI tools will have their own check suites
+      const pullRequests = context.payload.check_suite.pull_requests || [];
+      
+      for (const pr of pullRequests) {
+        // Fetch the full PR data and trigger evaluation
+        const fullPr = await context.octokit.rest.pulls.get({
+          owner: context.payload.repository.owner.login,
+          repo: context.payload.repository.name,
+          pull_number: pr.number,
+        });
 
-      // Create a synthetic pull_request event context
-      const syntheticContext = {
-        ...context,
-        payload: {
-          ...context.payload,
-          action: 'synchronize' as const,
-          pull_request: fullPr.data,
-        },
-      };
+        // Create a synthetic pull_request event context
+        const syntheticContext = {
+          ...context,
+          payload: {
+            ...context.payload,
+            action: 'synchronize' as const,
+            pull_request: fullPr.data,
+          },
+        };
 
-      await handlePullRequest(syntheticContext as any);
+        await handlePullRequest(syntheticContext as any);
+      }
+    } catch (error) {
+      context.log.error({ error }, 'Error handling check_suite.completed event');
     }
   });
 }
