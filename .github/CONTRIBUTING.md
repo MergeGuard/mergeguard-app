@@ -62,13 +62,13 @@ After making changes:
 
 ```bash
 # 1. Build passes
-npm run build
+yarn build
 
 # 2. Tests pass
-npm test
+yarn test
 
 # 3. No TypeScript errors
-npm run lint
+yarn lint
 
 # 4. Architecture is still correct
 # Review: Does your change follow docs/architecture.md?

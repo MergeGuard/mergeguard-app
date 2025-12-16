@@ -62,4 +62,4 @@ Before completing:
 - [ ] Handlers are thin, services have logic
 - [ ] Using Logger interface, not console
 - [ ] Imports match new structure
-- [ ] `npm run build` passes
+- [ ] `yarn build` passes
