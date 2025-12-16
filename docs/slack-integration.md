@@ -21,6 +21,7 @@ Navigate to **OAuth & Permissions** and add these Bot Token Scopes:
 - `channels:read` - View basic channel info
 - `groups:read` - View private channel info
 - `im:write` - Start direct messages with people
+- `users:read.email` - View email addresses (required for `/reviewstack status`)
 
 ### 3. Install App to Workspace
 
@@ -82,14 +83,36 @@ SLACK_PORT=3001
 
 ### Built-in Commands
 
-- **`/reviewstack`** - Get help and status information
+- **`/reviewstack help`** - Get help and available commands
+- **`/reviewstack status`** - Check your PR review status (shows PRs waiting for your review and PRs you've reviewed today)
 - **Mention the bot** - Tag `@ReviewStack` in any channel to interact
 
 ### Example Interactions
 
 ```
 @ReviewStack help
-@ReviewStack status
+/reviewstack status
+```
+
+### Status Command
+
+The `/reviewstack status` command shows:
+
+1. **Open PRs waiting for your review** - Pull requests where you're a requested reviewer
+2. **Open PRs already reviewed today** - Pull requests you've reviewed today (merged or still open)
+
+The command links your Slack account to GitHub using your email address. Make sure your email is the same in both Slack and GitHub, or is publicly visible in your GitHub profile.
+
+Example output:
+```
+*Open PRs waiting for your review:*
+• #3412 – "Refactor limits service" (waiting 2 days, reviewers: @alice)
+• #3430 – "Fix rounding bug" (waiting 1 day, reviewers: @bob, @carol)
+
+*Open PRs already reviewed today:*
+• #3439 – "Fix 123 bug" (merged, reviewers: @bob, @carol)
+
+Tip: Use /reviewstack reassign #3412 to rotate this PR to the next reviewer.
 ```
 
 ## Architecture

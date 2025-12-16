@@ -1,6 +1,6 @@
 import { Probot } from 'probot';
 import { initializeGitHubApp } from './github';
-import { initializeSlack } from './slack/server';
+import { initializeSlack } from './slack';
 
 /**
  * ReviewStack - Probot App Entry Point
@@ -12,8 +12,9 @@ export default function reviewStackApp(app: Probot): void {
   initializeGitHubApp(app);
 
   // Initialize Slack integration (runs on separate port)
-  const slackApp = initializeSlack(app.log);
-  if (slackApp) {
-    app.log.info('Slack integration initialized');
-  }
+  initializeSlack(app).then((slackApp) => {
+    if (slackApp) {
+      app.log.info('Slack integration initialized');
+    }
+  });
 }

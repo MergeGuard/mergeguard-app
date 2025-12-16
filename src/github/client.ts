@@ -1,5 +1,6 @@
 import { Context } from 'probot';
-import { ApprovalResult, MergeResult, CheckStatus } from './types';
+import { ApprovalResult, MergeResult, CheckStatus } from '../shared/types';
+import { Logger } from '../logger';
 
 type Octokit = Context['octokit'];
 
@@ -8,7 +9,10 @@ type Octokit = Context['octokit'];
  * Abstracts GitHub API calls for easier testing and reuse across integrations.
  */
 export class GitHubClient {
-  constructor(private octokit: Octokit) {}
+  constructor(
+    private octokit: Octokit,
+    private logger?: Logger,
+  ) {}
 
   /**
    * Approve a pull request.
@@ -200,6 +204,85 @@ export class GitHubClient {
       return botUser?.slug ? `${botUser.slug}[bot]` : undefined;
     } catch {
       return undefined;
+    }
+  }
+
+  /**
+   * Search for pull requests across all repositories the app has access to.
+   * This is used to find PRs where a specific user is requested as a reviewer.
+   */
+  async searchPullRequests(query: string): Promise<any[]> {
+    try {
+      const { data } = await this.octokit.rest.search.issuesAndPullRequests({
+        q: query,
+        per_page: 100,
+        sort: 'created',
+        order: 'desc',
+      });
+      return data.items;
+    } catch (error) {
+      throw new Error(`Failed to search pull requests: ${error}`);
+    }
+  }
+
+  /**
+   * Get detailed information about a specific pull request.
+   */
+  async getPullRequest(owner: string, repo: string, pull_number: number): Promise<any> {
+    const { data } = await this.octokit.rest.pulls.get({
+      owner,
+      repo,
+      pull_number,
+    });
+    return data;
+  }
+
+  /**
+   * Get reviews for a pull request.
+   */
+  async getPullRequestReviews(owner: string, repo: string, pull_number: number): Promise<any[]> {
+    const { data } = await this.octokit.rest.pulls.listReviews({
+      owner,
+      repo,
+      pull_number,
+    });
+    return data;
+  }
+
+  /**
+   * Search for a GitHub user by email.
+   * Returns the username if found, null otherwise.
+   */
+  async searchUserByEmail(email: string): Promise<string | null> {
+    try {
+      this.logger?.debug({ email }, 'Searching GitHub user by email');
+      
+      const { data } = await this.octokit.rest.search.users({
+        q: `${email} in:email`,
+      });
+
+      this.logger?.debug({
+        total_count: data.total_count,
+        items_count: data.items?.length || 0,
+        items: data.items?.map(u => ({ login: u.login, email: u.email }))
+      }, 'GitHub user search response');
+
+      if (data.items && data.items.length > 0) {
+        const username = data.items[0].login;
+        this.logger?.debug({ username }, 'Found GitHub username');
+        return username;
+      }
+
+      this.logger?.debug({ email }, 'No GitHub user found with email');
+      return null;
+    } catch (error: any) {
+      this.logger?.error({
+        email,
+        message: error.message,
+        status: error.status,
+        response: error.response?.data
+      }, 'Error searching GitHub user');
+      throw new Error(`Failed to search user by email: ${error.message || error}`);
     }
   }
 }

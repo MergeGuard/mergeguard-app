@@ -1,5 +1,9 @@
 import { App as SlackApp, LogLevel } from '@slack/bolt';
-import { Logger } from 'pino';
+import { Probot, Context } from 'probot';
+import { Logger } from '../logger';
+import { registerSlackHandlers } from './handlers/commands';
+
+type Octokit = Context['octokit'];
 
 export interface SlackConfig {
   botToken?: string;
@@ -12,7 +16,8 @@ export interface SlackConfig {
  * Initialize Slack Bolt app as a standalone server.
  * Returns null if Slack is not configured (missing required env vars).
  */
-export function initializeSlack(logger: Logger): SlackApp | null {
+export async function initializeSlack(probotApp: Probot): Promise<SlackApp | null> {
+  const logger = probotApp.log;
   const config = getSlackConfig();
 
   if (!config.botToken || !config.signingSecret) {
@@ -31,8 +36,12 @@ export function initializeSlack(logger: Logger): SlackApp | null {
     logLevel: mapLogLevel(process.env.LOG_LEVEL),
   });
 
+  // Get an Octokit instance from Probot for GitHub API access
+  // Use app-level authentication (no installation ID) for public API calls
+  const octokit = (await probotApp.auth()) as unknown as Octokit;
+
   // Register Slack event handlers
-  registerSlackHandlers(slackApp, logger);
+  registerSlackHandlers(slackApp, logger, octokit);
 
   // Start the Slack server
   (async () => {
@@ -75,38 +84,4 @@ function mapLogLevel(level?: string): LogLevel {
     default:
       return LogLevel.INFO;
   }
-}
-
-/**
- * Register Slack event handlers and commands.
- */
-function registerSlackHandlers(app: SlackApp, logger: Logger): void {
-  // Example: App mention handler
-  app.event('app_mention', async ({ event, say }) => {
-    logger.info({ event }, 'Received app_mention event');
-    await say({
-      text: `Hello <@${event.user}>! I'm ReviewStack, helping manage PR reviews.`,
-      thread_ts: event.ts,
-    });
-  });
-
-  // Example: Slash command handler
-  app.command('/reviewstack', async ({ command, ack, say }) => {
-    await ack();
-    logger.info({ command }, 'Received /reviewstack command');
-    await say({
-      text: 'ReviewStack is monitoring your pull requests! 🚀',
-    });
-  });
-
-  // Example: Message handler (for DMs or mentions)
-  app.message('hello', async ({ message, say }) => {
-    logger.info({ message }, 'Received hello message');
-    await say({
-      text: 'Hey there! 👋',
-      thread_ts: 'ts' in message ? message.ts : undefined,
-    });
-  });
-
-  logger.info('Slack event handlers registered');
 }
