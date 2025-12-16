@@ -74,6 +74,16 @@ yarn lint
 # Review: Does your change follow docs/architecture.md?
 ```
 
+### Test Requirements
+
+When making code changes, you MUST:
+
+- **Modified functions**: Update corresponding test files
+- **New features**: Create new test cases
+- **Moved files**: Update test imports to match new locations
+- **Bug fixes**: Add regression tests
+- All tests must pass before considering work complete
+
 ## Code Review Process
 
 When reviewing code (human or AI-generated):

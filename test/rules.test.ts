@@ -1,4 +1,4 @@
-import { evaluateRules, PullRequestEvaluationContext } from '../src/rules';
+import { evaluateRules, PullRequestEvaluationContext } from '../src/github/rules';
 import { Rule, SemverLevel } from '../src/config';
 
 // Helper to create a default context with required fields

@@ -57,9 +57,14 @@ After refactoring, imports must be:
 - `../config` when in `github/` or `slack/`
 
 ## Validation
-Before completing:
+Before completing ANY code change:
 - [ ] Code is in correct folder per architecture
 - [ ] Handlers are thin, services have logic
 - [ ] Using Logger interface, not console
 - [ ] Imports match new structure
 - [ ] `yarn build` passes
+- [ ] `yarn test` passes
+- [ ] Tests updated/created for code changes:
+  - Modified functions → update corresponding tests
+  - New features → create new test cases
+  - Moved files → update test imports
