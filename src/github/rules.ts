@@ -18,7 +18,24 @@ export function evaluateRules(
   rules: Rule[],
   pr: PullRequestContext,
 ): RuleEvaluation[] {
-  return rules.map((rule) => evaluateRule(rule, pr));
+  // Separate conditional rules from default rule (rule without 'if')
+  const conditionalRules = rules.filter(rule => rule.if !== undefined);
+  const defaultRule = rules.find(rule => rule.if === undefined);
+  
+  // Evaluate all conditional rules
+  const conditionalEvaluations = conditionalRules.map((rule) => evaluateRule(rule, pr));
+  
+  // Check if any conditional rule matched
+  const hasMatch = conditionalEvaluations.some(evaluation => evaluation.matched);
+  
+  // If no conditional rule matched and we have a default rule, evaluate it
+  if (!hasMatch && defaultRule) {
+    const defaultEvaluation = evaluateRule(defaultRule, pr);
+    // Force default rule to match (since it has no conditions)
+    return [...conditionalEvaluations, { ...defaultEvaluation, matched: true }];
+  }
+  
+  return conditionalEvaluations;
 }
 
 function evaluateRule(rule: Rule, pr: PullRequestContext): RuleEvaluation {

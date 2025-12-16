@@ -12,7 +12,7 @@ Before making ANY code changes, you MUST:
 - `github/` - All GitHub App code
 - `github/client.ts` - GitHub API wrapper
 - `github/handlers/` - GitHub webhook handlers
-- `github/actions.ts`, `checks.ts`, `context.ts`, `rules.ts` - GitHub-specific logic
+- `github/checks.ts`, `context.ts`, `rules.ts` - GitHub-specific logic
 
 ### Slack Code  
 - `slack/` - All Slack App code

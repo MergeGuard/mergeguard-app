@@ -3,13 +3,14 @@ import { handlePullRequest } from './handlers/pull-request';
 
 /**
  * Pull request events that trigger ReviewStack evaluation.
+ * Only includes events that affect merge readiness (code changes, PR state, etc.)
+ * Excludes events like 'labeled', 'assigned', 'edited' to reduce unnecessary processing.
  */
 const PULL_REQUEST_EVENTS = [
   'pull_request.opened',
   'pull_request.reopened',
-  'pull_request.synchronize',
-  'pull_request.ready_for_review',
-  'pull_request.labeled',
+  'pull_request.synchronize', // New commits pushed
+  'pull_request.ready_for_review', // Draft -> Ready
 ] as const;
 
 /**
@@ -35,48 +36,24 @@ export function initializeGitHubApp(app: Probot): void {
     }
   });
 
-  // Re-evaluate when check runs complete (for auto-merge after checks pass)
-  app.on('check_run.completed', async (context) => {
-    try {
-      // Ignore our own check runs to avoid infinite loops
-      if (context.payload.check_run.name === 'ReviewStack') {
-        return;
-      }
-      
-      const pullRequests = context.payload.check_run.pull_requests || [];
-      
-      for (const pr of pullRequests) {
-        // Fetch the full PR data and trigger evaluation
-        const fullPr = await context.octokit.rest.pulls.get({
-          owner: context.payload.repository.owner.login,
-          repo: context.payload.repository.name,
-          pull_number: pr.number,
-        });
-
-        // Create a synthetic pull_request event context
-        const syntheticContext = {
-          ...context,
-          payload: {
-            ...context.payload,
-            action: 'synchronize' as const,
-            pull_request: fullPr.data,
-          },
-        };
-
-        await handlePullRequest(syntheticContext as any);
-      }
-    } catch (error) {
-      context.log.error({ error }, 'Error handling check_run.completed event');
-    }
-  });
-
+  // Re-evaluate when external check suites complete (for auto-merge and check status updates)
+  // Using check_suite instead of check_run reduces webhooks dramatically (1 event per suite vs N events per check)
   app.on('check_suite.completed', async (context) => {
     try {
-      // Ignore check suites that only contain our own checks to avoid infinite loops
-      // Note: GitHub Actions and other CI tools will have their own check suites
+      // Ignore check suites from ReviewStack itself to avoid infinite loops
+      const appSlug = context.payload.check_suite.app?.slug;
+      const appName = context.payload.check_suite.app?.name;
+      
+      if (appSlug === 'reviewstack' || appName === 'ReviewStack' || appName?.toLowerCase().includes('reviewstack')) {
+        context.log.debug({ appSlug, appName }, 'Ignoring ReviewStack check suite to prevent feedback loop');
+        return;
+      }
+
       const pullRequests = context.payload.check_suite.pull_requests || [];
       
       for (const pr of pullRequests) {
+        context.log.info({ pr: pr.number, appSlug, appName }, 'External check suite completed, re-evaluating PR');
+        
         // Fetch the full PR data and trigger evaluation
         const fullPr = await context.octokit.rest.pulls.get({
           owner: context.payload.repository.owner.login,

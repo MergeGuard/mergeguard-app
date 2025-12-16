@@ -20,7 +20,6 @@ src/
 ├── github/                     # GitHub App implementation
 │   ├── index.ts               # GitHub app initialization
 │   ├── client.ts              # GitHub API wrapper
-│   ├── actions.ts             # Rule actions (autoApprove, autoMerge)
 │   ├── checks.ts              # GitHub Check Run creation
 │   ├── context.ts             # PR context building
 │   ├── rules.ts               # Rule evaluation logic
@@ -130,13 +129,6 @@ interface PullRequestContext {
 - Provides status and summary for ReviewStack checks
 - Helper for "no rules configured" neutral check
 
-#### `actions.ts`
-- Executes actions defined in matched rules
-- Currently supports:
-  - `autoApprove`: Submits approval review
-  - `autoMerge`: Merges PR when checks pass
-- Uses domain services (PullRequestService)
-
 #### `handlers/pull-request.ts`
 - Main PR event orchestration
 - Coordinates between modules:
@@ -144,7 +136,8 @@ interface PullRequestContext {
   2. Build PR context
   3. Evaluate rules
   4. Create check run
-  5. Execute actions (if requirements satisfied)
+  5. Execute actions via domain services (if requirements satisfied)
+- Uses `PullRequestService` to execute auto-approve and auto-merge actions
 - Handles logging at each step
 
 ### `slack/`
@@ -223,11 +216,9 @@ github/handlers/pull-request.ts
         │
         ├──► github/checks.ts (create check run)
         │
-        ├──► github/actions.ts
+        ├──► domain/pr-service.ts
         │         │
-        │         └──► domain/pr-service.ts
-        │                   │
-        │                   └──► github/client.ts (GitHub API)
+        │         └──► github/client.ts (GitHub API)
         │
         └──► domain/notification-service.ts
                   │
@@ -317,7 +308,6 @@ slack/handlers/commands.ts
 | `github/handlers/pull-request.ts` | Integration tests with nock |
 | `github/context.ts` | Unit tests with mocked Octokit |
 | `github/checks.ts` | Unit tests with mocked Octokit |
-| `github/actions.ts` | Unit tests with mocked Octokit |
 | `github/rules.ts` | Pure unit tests (no mocks needed) |
 | `github/client.ts` | Unit tests with mocked Octokit |
 | `slack/client.ts` | Unit tests with mocked WebClient |

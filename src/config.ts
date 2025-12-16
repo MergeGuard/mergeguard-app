@@ -106,6 +106,16 @@ export async function loadReviewStackConfig(
 
 function normalizeConfig(config: Config): Config {
   const rules = Array.isArray(config.rules) ? config.rules : [];
+  
+  // Validate that there's at most one default rule (rule without 'if')
+  const defaultRules = rules.filter((rule) => rule?.if === undefined);
+  if (defaultRules.length > 1) {
+    throw new Error(
+      `Configuration error: Multiple default rules found (${defaultRules.map(r => r?.name).join(', ')}). ` +
+      `Only one rule without 'if' conditions is allowed as a fallback.`
+    );
+  }
+  
   return {
     ...config,
     rules: rules

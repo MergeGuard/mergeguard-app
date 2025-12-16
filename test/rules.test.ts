@@ -11,6 +11,7 @@ function createContext(overrides: Partial<PullRequestEvaluationContext> = {}): P
     approvals: new Set(),
     title: 'Test PR',
     semverLevel: null,
+    stackedPRDependency: null,
     ...overrides,
   };
 }

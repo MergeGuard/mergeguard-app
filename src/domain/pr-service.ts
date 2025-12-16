@@ -32,13 +32,11 @@ export class PullRequestService {
     );
 
     const botUsername = await this.githubClient.getBotUsername();
-    const message = `✅ Auto-approved by ReviewStack.\n\nMatched rules: ${ruleNames.join(', ')}`;
 
     const result = await this.githubClient.approvePullRequest(
       owner,
       repo,
       pull_number,
-      message,
       botUsername,
     );
 
@@ -157,5 +155,167 @@ export class PullRequestService {
       this.logger.error({ ...prIdentifier, error }, 'Failed to add labels');
       return false;
     }
+  }
+
+  /**
+   * Create or update the merge readiness comment on a PR.
+   * This provides detailed status about matched rules, approvals, and checks.
+   */
+  async updateMergeReadinessComment(
+    owner: string,
+    repo: string,
+    pull_number: number,
+    evaluations: any[],
+    prContext: any,
+    checkStatus: { passing: number; total: number; checks: any[] },
+    prIdentifier: PullRequestIdentifier,
+    stackedPRDependency?: any,
+  ): Promise<boolean> {
+    try {
+      const comment = this.buildMergeReadinessComment(evaluations, prContext, checkStatus, stackedPRDependency);
+      const existingCommentId = await this.githubClient.findReviewStackComment(owner, repo, pull_number);
+
+      let success: boolean;
+      if (existingCommentId) {
+        this.logger.info({ ...prIdentifier, commentId: existingCommentId }, 'Updating existing merge readiness comment');
+        success = await this.githubClient.updateComment(owner, repo, existingCommentId, comment);
+      } else {
+        this.logger.info(prIdentifier, 'Creating new merge readiness comment');
+        success = await this.githubClient.createComment(owner, repo, pull_number, comment);
+      }
+
+      if (success) {
+        this.logger.info(prIdentifier, 'Merge readiness comment updated successfully');
+      } else {
+        this.logger.error(prIdentifier, 'Failed to update merge readiness comment');
+      }
+
+      return success;
+    } catch (error) {
+      this.logger.error({ ...prIdentifier, error }, 'Error updating merge readiness comment');
+      return false;
+    }
+  }
+
+  /**
+   * Build the merge readiness comment body.
+   */
+  private buildMergeReadinessComment(
+    evaluations: any[],
+    prContext: any,
+    checkStatus: { passing: number; total: number; checks: any[] },
+    stackedPRDependency?: any,
+  ): string {
+    const matchedRules = evaluations.filter((e) => e.matched);
+    const allRequirementsMet = matchedRules.every((e) => e.unmetReasons.length === 0);
+    const hasUnmergedDependency = stackedPRDependency && !stackedPRDependency.merged;
+
+    let comment = '<!-- This is an auto-generated comment by reviewstack -->\n';
+    comment += '## PR Merge Readiness\n\n';
+
+    // Stacked PR dependency warning
+    if (stackedPRDependency) {
+      if (stackedPRDependency.merged) {
+        comment += `> ✅ **Dependency merged:** This PR was stacked on #${stackedPRDependency.number} which has been merged.\n\n`;
+      } else if (stackedPRDependency.state === 'open') {
+        comment += `> ⚠️ **This PR depends on #${stackedPRDependency.number}** - "${stackedPRDependency.title}"\n`;
+        comment += `> This PR cannot be merged until the parent PR is merged.\n\n`;
+      } else {
+        comment += `> ⚠️ **This PR depends on #${stackedPRDependency.number}** which is ${stackedPRDependency.state}.\n\n`;
+      }
+    }
+
+    if (matchedRules.length === 0) {
+      comment += '> ℹ️ No rules matched this pull request.\n\n';
+      comment += '<!-- end of auto-generated comment -->';
+      return comment;
+    }
+
+    // Overall status
+    if (allRequirementsMet && !hasUnmergedDependency) {
+      comment += '> ✅ **All requirements satisfied** - Ready to merge!\n\n';
+    } else {
+      comment += '> ⏳ **Waiting for requirements** - Not ready to merge yet.\n\n';
+    }
+
+    // Matched rules with detailed status
+    comment += '### Matched Rules\n\n';
+    for (const evaluation of matchedRules) {
+      comment += this.buildRuleSection(evaluation, prContext);
+    }
+
+    // Status checks summary
+    if (checkStatus.total > 0) {
+      comment += '### Status Checks\n\n';
+      const checksIcon = checkStatus.passing === checkStatus.total ? '✅' : '⏳';
+      comment += `${checksIcon} **Checks passing (${checkStatus.passing}/${checkStatus.total})**\n\n`;
+      
+      // Only show failed/pending checks
+      const failedChecks = checkStatus.checks.filter((check) => !check.passing);
+      if (failedChecks.length > 0) {
+        for (const check of failedChecks) {
+          const icon = check.status === 'in_progress' ? '🔄' : '❌';
+          comment += `- ${icon} ${check.name}\n`;
+        }
+        comment += '\n';
+      }
+    }
+
+    comment += '<!-- end of auto-generated comment -->';
+    return comment;
+  }
+
+  /**
+   * Build the status section for a single rule.
+   */
+  private buildRuleSection(evaluation: any, prContext: any): string {
+    const { rule, unmetReasons, approvalsRequired, approvalsReceived } = evaluation;
+    const allSatisfied = unmetReasons.length === 0;
+    const icon = allSatisfied ? '✅' : '⏳';
+
+    let section = `#### ${icon} ${rule.name}\n`;
+    if (rule.description) {
+      section += `${rule.description}\n`;
+    }
+    section += '\n';
+
+    // Approval count
+    if (approvalsRequired > 0) {
+      const approvalIcon = approvalsReceived >= approvalsRequired ? '✅' : '⏳';
+      section += `- ${approvalIcon} **Approvals:** ${approvalsReceived}/${approvalsRequired}\n`;
+    }
+
+    // Reviewer list with status
+    if (rule.require?.users?.length > 0) {
+      section += `- **Required Reviewers:**\n`;
+      for (const user of rule.require.users) {
+        const hasApproved = prContext.approvals.has(user);
+        const checkMark = hasApproved ? '✅' : '⬜';
+        section += `  - ${checkMark} @${user}\n`;
+      }
+    }
+
+    // Team requirements (if any)
+    if (rule.require?.teams?.length > 0) {
+      section += `- **Required Teams:** ${rule.require.teams.map((t: string) => `@${t}`).join(', ')}\n`;
+    }
+
+    // Owner requirements (if any)
+    if (rule.require?.fromOwners) {
+      section += `- **Code Owners:** Approval from code owners required\n`;
+    }
+
+    // Unmet reasons
+    if (unmetReasons.length > 0) {
+      section += `- **Status:** ⏳ Pending\n`;
+      for (const reason of unmetReasons) {
+        section += `  - ${reason}\n`;
+      }
+    } else {
+      section += `- **Status:** ✅ All requirements satisfied\n`;
+    }
+
+    section += '\n';
+    return section;
   }
 }
