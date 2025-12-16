@@ -165,36 +165,6 @@ export class GitHubClient {
   }
 
   /**
-   * Get required status checks from branch protection rules.
-   * Returns an empty array if branch protection is not set up or if there's an error.
-   */
-  async getRequiredStatusChecks(
-    owner: string,
-    repo: string,
-    branch: string,
-  ): Promise<string[]> {
-    try {
-      const { data } = await this.octokit.rest.repos.getBranchProtection({
-        owner,
-        repo,
-        branch,
-      });
-
-      // Get required status checks from branch protection
-      const requiredChecks = data.required_status_checks?.contexts || [];
-      return requiredChecks;
-    } catch (error: any) {
-      // Branch protection not configured or insufficient permissions
-      if (error.status === 404) {
-        this.logger?.debug({ owner, repo, branch }, 'No branch protection found');
-      } else {
-        this.logger?.debug({ owner, repo, branch, error: error.message }, 'Error fetching branch protection');
-      }
-      return [];
-    }
-  }
-
-  /**
    * Check if all required checks have passed.
    */
   async areChecksPassing(

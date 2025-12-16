@@ -244,17 +244,21 @@ export class PullRequestService {
       comment += this.buildRuleSection(evaluation, prContext);
     }
 
-    // Required checks status
+    // Status checks summary
     if (checkStatus.total > 0) {
-      comment += '### Required Checks\n\n';
+      comment += '### Status Checks\n\n';
       const checksIcon = checkStatus.passing === checkStatus.total ? '✅' : '⏳';
-      comment += `${checksIcon} **${checkStatus.passing} of ${checkStatus.total}** checks passing\n\n`;
+      comment += `${checksIcon} **Checks passing (${checkStatus.passing}/${checkStatus.total})**\n\n`;
       
-      for (const check of checkStatus.checks) {
-        const icon = check.passing ? '✅' : check.status === 'in_progress' ? '🔄' : '❌';
-        comment += `- ${icon} ${check.name}\n`;
+      // Only show failed/pending checks
+      const failedChecks = checkStatus.checks.filter((check) => !check.passing);
+      if (failedChecks.length > 0) {
+        for (const check of failedChecks) {
+          const icon = check.status === 'in_progress' ? '🔄' : '❌';
+          comment += `- ${icon} ${check.name}\n`;
+        }
+        comment += '\n';
       }
-      comment += '\n';
     }
 
     comment += '<!-- end of auto-generated comment -->';
