@@ -24,6 +24,7 @@
     "@slack/web-api": "^7.13.0",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
+    "js-yaml": "^4.1.1",
     "minimatch": "^10.1.1",
     "probot": "^14.2.4",
     "typescript": "^5.5.4",
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
+    "@types/js-yaml": "^4.0.9",
     "@types/nock": "^11.1.0",
     "@types/node": "^22.4.1",
     "jest": "^30.2.0",
