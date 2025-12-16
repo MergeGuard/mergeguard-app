@@ -30,7 +30,7 @@
         },
         "if": {
           "$ref": "#/definitions/ruleConditions",
-          "description": "Conditions that must be met for this rule to match"
+          "description": "Conditions that must be met for this rule to match. If omitted, this rule becomes a default/fallback rule that matches when no other rules match."
         },
         "require": {
           "$ref": "#/definitions/ruleRequirements",

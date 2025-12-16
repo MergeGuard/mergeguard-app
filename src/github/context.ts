@@ -2,6 +2,16 @@ import { Context } from 'probot';
 import { SemverLevel } from '../config';
 
 /**
+ * Information about a stacked PR dependency.
+ */
+export interface StackedPRDependency {
+  number: number;
+  title: string;
+  state: 'open' | 'closed' | 'merged';
+  merged: boolean;
+}
+
+/**
  * Represents the evaluated context of a pull request for rule matching.
  */
 export interface PullRequestContext {
@@ -12,6 +22,7 @@ export interface PullRequestContext {
   approvals: Set<string>;
   title: string;
   semverLevel: SemverLevel | null;
+  stackedPRDependency: StackedPRDependency | null;
 }
 
 /**
@@ -44,6 +55,7 @@ export async function buildPullRequestContext(
   const approvals = await collectApprovals(context, owner, repo, pull_number);
   const title = pr.title ?? '';
   const semverLevel = detectSemverLevel(title);
+  const stackedPRDependency = await detectStackedPRDependency(context, owner, repo, pr);
 
   return {
     totalLocChanged: (pr.additions ?? 0) + (pr.deletions ?? 0),
@@ -55,6 +67,7 @@ export async function buildPullRequestContext(
     approvals,
     title,
     semverLevel,
+    stackedPRDependency,
   };
 }
 
@@ -86,6 +99,53 @@ async function collectApprovals(
     .map(([user]) => user);
 
   return new Set(approvals);
+}
+
+/**
+ * Detects if this PR is stacked on top of another open PR.
+ * Returns the parent PR info if the base branch matches another open PR's head branch.
+ */
+async function detectStackedPRDependency(
+  context: Context<'pull_request'>,
+  owner: string,
+  repo: string,
+  pr: Context<'pull_request'>['payload']['pull_request'],
+): Promise<StackedPRDependency | null> {
+  try {
+    const baseBranch = pr.base.ref;
+    const currentPRNumber = pr.number;
+
+    // Search for open PRs in the same repo
+    const { data: openPRs } = await context.octokit.rest.pulls.list({
+      owner,
+      repo,
+      state: 'all', // Check both open and recently closed/merged
+      per_page: 100,
+      sort: 'updated',
+      direction: 'desc',
+    });
+
+    // Find a PR whose head branch matches our base branch
+    const parentPR = openPRs.find(
+      (openPR) =>
+        openPR.number !== currentPRNumber &&
+        openPR.head.ref === baseBranch,
+    );
+
+    if (parentPR) {
+      return {
+        number: parentPR.number,
+        title: parentPR.title,
+        state: parentPR.state as 'open' | 'closed',
+        merged: parentPR.merged_at !== null,
+      };
+    }
+
+    return null;
+  } catch (error) {
+    context.log.warn({ error }, 'Failed to detect stacked PR dependency');
+    return null;
+  }
 }
 
 /**

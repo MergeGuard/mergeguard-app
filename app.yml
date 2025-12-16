@@ -10,7 +10,6 @@ public: true
 default_events:
   - pull_request
   - pull_request_review
-  - check_run
   - check_suite
 
 # Permissions required by the app

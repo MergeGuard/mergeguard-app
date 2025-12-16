@@ -22,7 +22,6 @@ export class GitHubClient {
     owner: string,
     repo: string,
     pull_number: number,
-    message: string,
     botUsername?: string,
   ): Promise<ApprovalResult> {
     try {
@@ -37,13 +36,12 @@ export class GitHubClient {
         }
       }
 
-      // Create approval review
+      // Create approval review without body - details are in the merge readiness comment
       await this.octokit.rest.pulls.createReview({
         owner,
         repo,
         pull_number,
         event: 'APPROVE',
-        body: message,
       });
 
       return {
@@ -283,6 +281,79 @@ export class GitHubClient {
         response: error.response?.data
       }, 'Error searching GitHub user');
       throw new Error(`Failed to search user by email: ${error.message || error}`);
+    }
+  }
+
+  /**
+   * Find an existing ReviewStack comment on a PR.
+   * Looks for comments with the ReviewStack auto-generated marker.
+   */
+  async findReviewStackComment(
+    owner: string,
+    repo: string,
+    issue_number: number,
+  ): Promise<number | null> {
+    try {
+      const { data: comments } = await this.octokit.rest.issues.listComments({
+        owner,
+        repo,
+        issue_number,
+      });
+
+      const reviewStackComment = comments.find(
+        (comment) => comment.body?.includes('<!-- This is an auto-generated comment by reviewstack -->'),
+      );
+
+      return reviewStackComment?.id ?? null;
+    } catch (error) {
+      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to find ReviewStack comment');
+      return null;
+    }
+  }
+
+  /**
+   * Create a new comment on a PR.
+   */
+  async createComment(
+    owner: string,
+    repo: string,
+    issue_number: number,
+    body: string,
+  ): Promise<boolean> {
+    try {
+      await this.octokit.rest.issues.createComment({
+        owner,
+        repo,
+        issue_number,
+        body,
+      });
+      return true;
+    } catch (error) {
+      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to create comment');
+      return false;
+    }
+  }
+
+  /**
+   * Update an existing comment on a PR.
+   */
+  async updateComment(
+    owner: string,
+    repo: string,
+    comment_id: number,
+    body: string,
+  ): Promise<boolean> {
+    try {
+      await this.octokit.rest.issues.updateComment({
+        owner,
+        repo,
+        comment_id,
+        body,
+      });
+      return true;
+    } catch (error) {
+      this.logger?.error({ owner, repo, comment_id, error }, 'Failed to update comment');
+      return false;
     }
   }
 }
