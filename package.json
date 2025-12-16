@@ -34,7 +34,7 @@
     "@types/jest": "^30.0.0",
     "@types/js-yaml": "^4.0.9",
     "@types/nock": "^11.1.0",
-    "@types/node": "^22.4.1",
+    "@types/node": "^25.0.2",
     "jest": "^30.2.0",
     "nock": "^14.0.10",
     "smee-client": "^5.0.0",
