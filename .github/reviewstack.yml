@@ -31,3 +31,11 @@ rules:
       autoMerge:
         requireChecks: true
         mergeMethod: "squash"
+
+  - name: "Default policy"
+    description: "Default rule that applies when no other rules match."
+    require:
+      approvals: 2
+    action:
+      autoMerge:
+        requireChecks: true
