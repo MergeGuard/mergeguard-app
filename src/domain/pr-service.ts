@@ -211,7 +211,7 @@ export class PullRequestService {
     const hasUnmergedDependency = stackedPRDependency && !stackedPRDependency.merged;
 
     let comment = '<!-- This is an auto-generated comment by reviewstack -->\n';
-    comment += '## ReviewStack Merge Readiness\n\n';
+    comment += '## PR Merge Readiness\n\n';
 
     // Stacked PR dependency warning
     if (stackedPRDependency) {
