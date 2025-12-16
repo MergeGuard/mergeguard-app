@@ -15,6 +15,7 @@ export class StatusService {
     private logger: Logger,
     slackWebClient: WebClient,
     octokit: Octokit,
+    private orgName: string,
   ) {
     this.slackClient = new SlackClient(slackWebClient);
     this.githubClient = new GitHubClient(octokit, logger);
@@ -63,12 +64,13 @@ export class StatusService {
       }
 
       // Search for open PRs where user is requested as reviewer
-      const waitingQuery = `type:pr state:open review-requested:${githubUsername}`;
+      // Scope search to the organization associated with this installation
+      const waitingQuery = `type:pr state:open review-requested:${githubUsername} org:${this.orgName}`;
       const waitingPRs = await this.githubClient.searchPullRequests(waitingQuery);
 
       // Search for PRs reviewed by user today
       const today = new Date().toISOString().split('T')[0];
-      const reviewedQuery = `type:pr reviewed-by:${githubUsername} updated:>=${today}`;
+      const reviewedQuery = `type:pr reviewed-by:${githubUsername} updated:>=${today} org:${this.orgName}`;
       const reviewedPRs = await this.githubClient.searchPullRequests(reviewedQuery);
 
       // Process waiting PRs
