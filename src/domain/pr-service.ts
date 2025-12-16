@@ -209,6 +209,10 @@ export class PullRequestService {
     const matchedRules = evaluations.filter((e) => e.matched);
     const allRequirementsMet = matchedRules.every((e) => e.unmetReasons.length === 0);
     const hasUnmergedDependency = stackedPRDependency && !stackedPRDependency.merged;
+    
+    // Check if any matched rule requires status checks to pass
+    const requiresChecks = matchedRules.some((e) => e.rule.action?.autoMerge?.requireChecks === true);
+    const checksArePassing = checkStatus.passing === checkStatus.total;
 
     let comment = '<!-- This is an auto-generated comment by reviewstack -->\n';
     comment += '## PR Merge Readiness\n\n';
@@ -232,7 +236,8 @@ export class PullRequestService {
     }
 
     // Overall status
-    if (allRequirementsMet && !hasUnmergedDependency) {
+    const readyToMerge = allRequirementsMet && !hasUnmergedDependency && (!requiresChecks || checksArePassing);
+    if (readyToMerge) {
       comment += '> ✅ **All requirements satisfied** - Ready to merge!\n\n';
     } else {
       comment += '> ⏳ **Waiting for requirements** - Not ready to merge yet.\n\n';
