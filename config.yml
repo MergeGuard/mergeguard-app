@@ -1,0 +1,14 @@
+github:
+  app_id: 2410633
+  port: 3000
+
+slack:
+  port: 3001
+  
+  # Workspace to GitHub Installation mapping
+  workspaces:
+    - workspace_id: T0A3CM6TN1F
+      github_installation_id: 99875195
+
+app:
+  log_level: debug

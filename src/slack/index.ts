@@ -1,7 +1,7 @@
 import { App as SlackApp, LogLevel } from '@slack/bolt';
 import { Probot, Context } from 'probot';
-import { Logger } from '../logger';
 import { registerSlackHandlers } from './handlers/commands';
+import { ConfigService } from '../app-config';
 
 type Octokit = Context['octokit'];
 
@@ -9,14 +9,16 @@ export interface SlackConfig {
   botToken?: string;
   signingSecret?: string;
   appToken?: string;
-  port?: number;
 }
 
 /**
  * Initialize Slack Bolt app as a standalone server.
  * Returns null if Slack is not configured (missing required env vars).
  */
-export async function initializeSlack(probotApp: Probot): Promise<SlackApp | null> {
+export async function initializeSlack(
+  probotApp: Probot,
+  configService: ConfigService
+): Promise<SlackApp | null> {
   const logger = probotApp.log;
   const config = getSlackConfig();
 
@@ -27,27 +29,38 @@ export async function initializeSlack(probotApp: Probot): Promise<SlackApp | nul
 
   logger.info('Initializing Slack integration');
 
+  const resolvedConfig = configService.getResolvedConfig();
+
   const slackApp = new SlackApp({
     token: config.botToken,
     signingSecret: config.signingSecret,
     socketMode: !!config.appToken,
     appToken: config.appToken,
-    port: config.port || 3001,
-    logLevel: mapLogLevel(process.env.LOG_LEVEL),
+    port: resolvedConfig.slack.port,
+    logLevel: mapLogLevel(resolvedConfig.app.logLevel),
   });
 
-  // Get an Octokit instance from Probot for GitHub API access
-  // Use app-level authentication (no installation ID) for public API calls
-  const octokit = (await probotApp.auth()) as unknown as Octokit;
+  // Log workspace mappings for visibility
+  logger.info(
+    {
+      workspaceMappings: Array.from(resolvedConfig.slack.workspaces.entries()).map(
+        ([workspaceId, installationId]) => ({
+          workspaceId,
+          installationId,
+        })
+      ),
+    },
+    'Slack workspace to GitHub installation mappings loaded'
+  );
 
-  // Register Slack event handlers
-  registerSlackHandlers(slackApp, logger, octokit);
+  // Register Slack event handlers with config service
+  registerSlackHandlers(slackApp, logger, probotApp, configService);
 
   // Start the Slack server
   (async () => {
     try {
       await slackApp.start();
-      logger.info({ port: config.port || 3001 }, 'Slack Bolt app is running');
+      logger.info({ port: resolvedConfig.slack.port }, 'Slack Bolt app is running');
     } catch (error) {
       logger.error({ error }, 'Failed to start Slack app');
     }
@@ -64,7 +77,6 @@ function getSlackConfig(): SlackConfig {
     botToken: process.env.SLACK_BOT_TOKEN,
     signingSecret: process.env.SLACK_SIGNING_SECRET,
     appToken: process.env.SLACK_APP_TOKEN,
-    port: process.env.SLACK_PORT ? parseInt(process.env.SLACK_PORT, 10) : 3001,
   };
 }
 

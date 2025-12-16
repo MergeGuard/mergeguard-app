@@ -144,7 +144,9 @@ rules:
 
 ## Documentation
 
-- **[Configuration Guide](docs/configuration.md)** - Complete reference with examples
+- **[Configuration Guide](docs/configuration-guide.md)** - App configuration (config.yml and environment variables)
+- **[Rule Configuration](docs/configuration.md)** - PR review rules with examples
+- **[Slack Integration](docs/slack-integration.md)** - Multi-tenant Slack setup
 - [Vision & Roadmap](docs/vision.md) - Long-term goals and planned features
 - [Architecture](docs/architecture.md) - Code structure and design
 - [Configuration Schema](schema/README.md) - JSON Schema reference and validation
