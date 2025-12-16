@@ -202,4 +202,66 @@ export class GitHubClient {
       return undefined;
     }
   }
+
+  /**
+   * Search for pull requests across all repositories the app has access to.
+   * This is used to find PRs where a specific user is requested as a reviewer.
+   */
+  async searchPullRequests(query: string): Promise<any[]> {
+    try {
+      const { data } = await this.octokit.rest.search.issuesAndPullRequests({
+        q: query,
+        per_page: 100,
+        sort: 'created',
+        order: 'desc',
+      });
+      return data.items;
+    } catch (error) {
+      throw new Error(`Failed to search pull requests: ${error}`);
+    }
+  }
+
+  /**
+   * Get detailed information about a specific pull request.
+   */
+  async getPullRequest(owner: string, repo: string, pull_number: number): Promise<any> {
+    const { data } = await this.octokit.rest.pulls.get({
+      owner,
+      repo,
+      pull_number,
+    });
+    return data;
+  }
+
+  /**
+   * Get reviews for a pull request.
+   */
+  async getPullRequestReviews(owner: string, repo: string, pull_number: number): Promise<any[]> {
+    const { data } = await this.octokit.rest.pulls.listReviews({
+      owner,
+      repo,
+      pull_number,
+    });
+    return data;
+  }
+
+  /**
+   * Search for a GitHub user by email.
+   * Returns the username if found, null otherwise.
+   */
+  async searchUserByEmail(email: string): Promise<string | null> {
+    try {
+      const { data } = await this.octokit.rest.search.users({
+        q: `${email} in:email`,
+      });
+
+      if (data.items && data.items.length > 0) {
+        return data.items[0].login;
+      }
+
+      return null;
+    } catch (error) {
+      throw new Error(`Failed to search user by email: ${error}`);
+    }
+  }
 }

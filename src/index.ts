@@ -12,7 +12,7 @@ export default function reviewStackApp(app: Probot): void {
   initializeGitHubApp(app);
 
   // Initialize Slack integration (runs on separate port)
-  const slackApp = initializeSlack(app.log);
+  const slackApp = initializeSlack(app);
   if (slackApp) {
     app.log.info('Slack integration initialized');
   }

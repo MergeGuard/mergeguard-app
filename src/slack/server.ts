@@ -1,6 +1,9 @@
 import { App as SlackApp, LogLevel } from '@slack/bolt';
+import { Probot, Context } from 'probot';
 import { Logger } from '../domain/pr-service';
 import { registerSlackHandlers } from './handlers/index';
+
+type Octokit = Context['octokit'];
 
 export interface SlackConfig {
   botToken?: string;
@@ -13,7 +16,8 @@ export interface SlackConfig {
  * Initialize Slack Bolt app as a standalone server.
  * Returns null if Slack is not configured (missing required env vars).
  */
-export function initializeSlack(logger: Logger): SlackApp | null {
+export function initializeSlack(probotApp: Probot): SlackApp | null {
+  const logger = probotApp.log;
   const config = getSlackConfig();
 
   if (!config.botToken || !config.signingSecret) {
@@ -32,8 +36,11 @@ export function initializeSlack(logger: Logger): SlackApp | null {
     logLevel: mapLogLevel(process.env.LOG_LEVEL),
   });
 
+  // Get an Octokit instance from Probot for GitHub API access
+  const octokit = probotApp.auth() as unknown as Octokit;
+
   // Register Slack event handlers
-  registerSlackHandlers(slackApp, logger);
+  registerSlackHandlers(slackApp, logger, octokit);
 
   // Start the Slack server
   (async () => {
