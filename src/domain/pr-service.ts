@@ -169,9 +169,10 @@ export class PullRequestService {
     prContext: any,
     checkStatus: { passing: number; total: number; checks: any[] },
     prIdentifier: PullRequestIdentifier,
+    stackedPRDependency?: any,
   ): Promise<boolean> {
     try {
-      const comment = this.buildMergeReadinessComment(evaluations, prContext, checkStatus);
+      const comment = this.buildMergeReadinessComment(evaluations, prContext, checkStatus, stackedPRDependency);
       const existingCommentId = await this.githubClient.findReviewStackComment(owner, repo, pull_number);
 
       let success: boolean;
@@ -203,12 +204,26 @@ export class PullRequestService {
     evaluations: any[],
     prContext: any,
     checkStatus: { passing: number; total: number; checks: any[] },
+    stackedPRDependency?: any,
   ): string {
     const matchedRules = evaluations.filter((e) => e.matched);
     const allRequirementsMet = matchedRules.every((e) => e.unmetReasons.length === 0);
+    const hasUnmergedDependency = stackedPRDependency && !stackedPRDependency.merged;
 
     let comment = '<!-- This is an auto-generated comment by reviewstack -->\n';
     comment += '## ReviewStack Merge Readiness\n\n';
+
+    // Stacked PR dependency warning
+    if (stackedPRDependency) {
+      if (stackedPRDependency.merged) {
+        comment += `> ✅ **Dependency merged:** This PR was stacked on #${stackedPRDependency.number} which has been merged.\n\n`;
+      } else if (stackedPRDependency.state === 'open') {
+        comment += `> ⚠️ **This PR depends on #${stackedPRDependency.number}** - "${stackedPRDependency.title}"\n`;
+        comment += `> This PR cannot be merged until the parent PR is merged.\n\n`;
+      } else {
+        comment += `> ⚠️ **This PR depends on #${stackedPRDependency.number}** which is ${stackedPRDependency.state}.\n\n`;
+      }
+    }
 
     if (matchedRules.length === 0) {
       comment += '> ℹ️ No rules matched this pull request.\n\n';
@@ -217,7 +232,7 @@ export class PullRequestService {
     }
 
     // Overall status
-    if (allRequirementsMet) {
+    if (allRequirementsMet && !hasUnmergedDependency) {
       comment += '> ✅ **All requirements satisfied** - Ready to merge!\n\n';
     } else {
       comment += '> ⏳ **Waiting for requirements** - Not ready to merge yet.\n\n';

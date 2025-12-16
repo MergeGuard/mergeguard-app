@@ -33,7 +33,10 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
 
   logRuleEvaluations(context, prIdentifier, evaluations);
 
-  const conclusion: CheckConclusion = unmetRules.length > 0 ? 'action_required' : 'success';
+  // Check if there's an unmerged stacked PR dependency
+  const hasUnmergedDependency = prContext.stackedPRDependency && !prContext.stackedPRDependency.merged;
+
+  const conclusion: CheckConclusion = (unmetRules.length > 0 || hasUnmergedDependency) ? 'action_required' : 'success';
   const title = conclusion === 'success' ? 'ReviewStack: approvals satisfied' : 'ReviewStack: approvals pending';
   const summaryLines = buildSummaryLines(evaluations, prContext);
 
@@ -55,6 +58,7 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
     prContext,
     checkStatus,
     prIdentifier,
+    prContext.stackedPRDependency,
   );
 
   // Execute actions only when all requirements are satisfied
