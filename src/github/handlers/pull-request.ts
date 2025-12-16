@@ -225,14 +225,25 @@ async function getCheckStatus(
 ): Promise<{ passing: number; total: number; checks: any[] }> {
   const owner = context.payload.repository.owner.login;
   const repo = context.payload.repository.name;
+  const baseBranch = context.payload.pull_request.base.ref;
 
   const githubClient = new GitHubClient(context.octokit, context.log);
+  
+  // Get required checks from branch protection
+  const requiredCheckNames = await githubClient.getRequiredStatusChecks(owner, repo, baseBranch);
+  
+  // Get all check runs for the commit
   const checkRuns = await githubClient.getCheckRuns(owner, repo, headSha);
 
   // Exclude ReviewStack's own check
   const relevantChecks = checkRuns.filter((check) => check.name !== 'ReviewStack');
 
-  const checks = relevantChecks.map((check) => {
+  // If there are required checks configured, filter to show only those
+  const checksToShow = requiredCheckNames.length > 0
+    ? relevantChecks.filter((check) => requiredCheckNames.includes(check.name))
+    : relevantChecks;
+
+  const checks = checksToShow.map((check) => {
     const passingConclusions = ['success', 'neutral', 'skipped'];
     const passing = check.status === 'completed' && check.conclusion && passingConclusions.includes(check.conclusion);
     
