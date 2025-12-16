@@ -39,9 +39,27 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
 
   await createCheckRun(context, pr.head.sha, conclusion, title, summaryLines);
 
+  // Update merge readiness comment
+  const githubClient = new GitHubClient(context.octokit, context.log);
+  const prService = new PullRequestService(githubClient, context.log);
+  const owner = context.payload.repository.owner.login;
+  const repo = context.payload.repository.name;
+  const pull_number = pr.number;
+  
+  const checkStatus = await getCheckStatus(context, pr.head.sha);
+  await prService.updateMergeReadinessComment(
+    owner,
+    repo,
+    pull_number,
+    evaluations,
+    prContext,
+    checkStatus,
+    prIdentifier,
+  );
+
   // Execute actions only when all requirements are satisfied
   if (conclusion === 'success') {
-    await executeActions(context, matchedRules, prIdentifier);
+    await executeActions(context, matchedRules, prIdentifier, githubClient, prService);
   }
 
   context.log.info(
@@ -63,10 +81,9 @@ async function executeActions(
   context: Context<'pull_request'>,
   matchedRules: RuleEvaluation[],
   prIdentifier: { repo: string; pull_number: number; action: string },
+  githubClient: GitHubClient,
+  prService: PullRequestService,
 ): Promise<void> {
-  const githubClient = new GitHubClient(context.octokit, context.log);
-  const prService = new PullRequestService(githubClient, context.log);
-
   const owner = context.payload.repository.owner.login;
   const repo = context.payload.repository.name;
   const pull_number = context.payload.pull_request.number;
@@ -193,4 +210,41 @@ function buildSummaryLines(evaluations: RuleEvaluation[], prContext: PullRequest
   }
 
   return summaryLines;
+}
+
+/**
+ * Get the status of all checks for the PR.
+ */
+async function getCheckStatus(
+  context: Context<'pull_request'>,
+  headSha: string,
+): Promise<{ passing: number; total: number; checks: any[] }> {
+  const owner = context.payload.repository.owner.login;
+  const repo = context.payload.repository.name;
+
+  const githubClient = new GitHubClient(context.octokit, context.log);
+  const checkRuns = await githubClient.getCheckRuns(owner, repo, headSha);
+
+  // Exclude ReviewStack's own check
+  const relevantChecks = checkRuns.filter((check) => check.name !== 'ReviewStack');
+
+  const checks = relevantChecks.map((check) => {
+    const passingConclusions = ['success', 'neutral', 'skipped'];
+    const passing = check.status === 'completed' && check.conclusion && passingConclusions.includes(check.conclusion);
+    
+    return {
+      name: check.name,
+      status: check.status,
+      conclusion: check.conclusion,
+      passing,
+    };
+  });
+
+  const passingCount = checks.filter((c) => c.passing).length;
+
+  return {
+    passing: passingCount,
+    total: checks.length,
+    checks,
+  };
 }

@@ -56,6 +56,26 @@ describe('ReviewStack App', () => {
       .reply(404, { message: 'Not Found' });
   }
 
+  // Helper to mock check runs list (for checking status)
+  function mockCheckRuns(sha: string, checks: any[] = []) {
+    nock('https://api.github.com')
+      .get(`/repos/test-owner/test-repo/commits/${sha}/check-runs`)
+      .reply(200, { check_runs: checks });
+  }
+
+  // Helper to mock list comments and create/update comment
+  function mockCommentOperations() {
+    // Mock list comments - no existing ReviewStack comment
+    nock('https://api.github.com')
+      .get(/\/repos\/test-owner\/test-repo\/issues\/\d+\/comments/)
+      .reply(200, []);
+
+    // Mock create comment
+    nock('https://api.github.com')
+      .post(/\/repos\/test-owner\/test-repo\/issues\/\d+\/comments/)
+      .reply(201, { id: 1 });
+  }
+
   describe('No configuration', () => {
     it('creates a neutral check when no config is present', async () => {
       mockConfigNotFound();
@@ -126,6 +146,10 @@ rules:
         .query(true)
         .reply(200, []);
 
+      // Mock check runs and comments
+      mockCheckRuns('small123abc');
+      mockCommentOperations();
+
       // Expect action_required check (missing approval)
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
@@ -156,6 +180,10 @@ rules:
         .reply(200, [
           { filename: 'src/utils.ts', additions: 2, deletions: 1 },
         ]);
+
+      // Mock check runs and comments
+      mockCheckRuns('small123abc');
+      mockCommentOperations();
 
       // Mock listReviews - has approval
       nock('https://api.github.com')
@@ -193,7 +221,9 @@ rules:
         .reply(200, [
           { filename: 'src/app.ts', additions: 10, deletions: 5 },
         ]);
-
+      // Mock check runs and comments
+      mockCheckRuns('abc123def456');
+      mockCommentOperations();
       // Mock listReviews
       nock('https://api.github.com')
         .get('/repos/test-owner/test-repo/pulls/1/reviews')
@@ -247,6 +277,10 @@ rules:
           { filename: 'k8s/service.yaml', additions: 20, deletions: 10 },
         ]);
 
+      // Mock check runs and comments
+      mockCheckRuns('infra123abc');
+      mockCommentOperations();
+
       // Mock listReviews - 1 approval
       nock('https://api.github.com')
         .get('/repos/test-owner/test-repo/pulls/3/reviews')
@@ -285,7 +319,9 @@ rules:
         .reply(200, [
           { filename: 'k8s/deployment.yaml', additions: 30, deletions: 10 },
         ]);
-
+      // Mock check runs and comments
+      mockCheckRuns('infra123abc');
+      mockCommentOperations();
       // Mock listReviews - 2 approvals
       nock('https://api.github.com')
         .get('/repos/test-owner/test-repo/pulls/3/reviews')
@@ -337,6 +373,12 @@ rules:
           { filename: 'package.json', additions: 3, deletions: 3 },
           { filename: 'yarn.lock', additions: 100, deletions: 100 },
         ]);
+      // Mock check runs and comments
+      mockCheckRuns('abc123def456');
+      mockCommentOperations();
+      // Mock check runs and comments
+      mockCheckRuns('dependabot123');
+      mockCommentOperations();
 
       // Mock listReviews
       nock('https://api.github.com')
@@ -373,7 +415,9 @@ rules:
         .reply(200, [
           { filename: 'package.json', additions: 3, deletions: 3 },
         ]);
-
+      // Mock check runs and comments
+      mockCheckRuns('abc123def456');
+      mockCommentOperations();
       // Mock listReviews
       nock('https://api.github.com')
         .get('/repos/test-owner/test-repo/pulls/1/reviews')
@@ -435,7 +479,9 @@ rules:
         .reply(200, [
           { filename: 'src/utils.ts', additions: 2, deletions: 1 },
         ]);
-
+      // Mock check runs and comments
+      mockCheckRuns('small123abc');
+      mockCommentOperations();
       // Mock listReviews
       nock('https://api.github.com')
         .get('/repos/test-owner/test-repo/pulls/2/reviews')
