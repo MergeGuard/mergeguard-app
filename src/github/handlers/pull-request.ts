@@ -1,9 +1,9 @@
 import { Context } from 'probot';
 import { loadReviewStackConfig } from '../../config';
-import { evaluateRules, RuleEvaluation } from '../../rules';
-import { buildPullRequestContext, createPullRequestIdentifier, PullRequestContext } from '../../context';
-import { createCheckRun, createNoRulesCheck, CheckConclusion } from '../../checks';
-import { GitHubClient } from '../../domain/github-client';
+import { evaluateRules, RuleEvaluation } from '../rules';
+import { buildPullRequestContext, createPullRequestIdentifier, PullRequestContext } from '../context';
+import { createCheckRun, createNoRulesCheck, CheckConclusion } from '../checks';
+import { GitHubClient } from '../client';
 import { PullRequestService } from '../../domain/pr-service';
 
 /**
@@ -64,7 +64,7 @@ async function executeActions(
   matchedRules: RuleEvaluation[],
   prIdentifier: { repo: string; pull_number: number; action: string },
 ): Promise<void> {
-  const githubClient = new GitHubClient(context.octokit);
+  const githubClient = new GitHubClient(context.octokit, context.log);
   const prService = new PullRequestService(githubClient, context.log);
 
   const owner = context.payload.repository.owner.login;

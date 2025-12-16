@@ -21,6 +21,7 @@ Navigate to **OAuth & Permissions** and add these Bot Token Scopes:
 - `channels:read` - View basic channel info
 - `groups:read` - View private channel info
 - `im:write` - Start direct messages with people
+- `users:read.email` - View email addresses (required for `/reviewstack status`)
 
 ### 3. Install App to Workspace
 

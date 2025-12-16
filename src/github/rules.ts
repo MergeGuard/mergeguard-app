@@ -1,5 +1,5 @@
 import { minimatch } from 'minimatch';
-import { Rule, RuleConditions, RuleRequirements } from './config';
+import { Rule, RuleConditions, RuleRequirements } from '../config';
 import { PullRequestContext } from './context';
 
 // Re-export for backwards compatibility with tests

@@ -1,0 +1,65 @@
+# Cursor AI Rules for ReviewStack
+
+## CRITICAL: Architecture First
+Before making ANY code changes, you MUST:
+1. Read and understand `docs/architecture.md`
+2. Follow the architectural rules strictly
+3. Verify file placement matches the structure
+
+## File Placement Rules
+
+### GitHub Code
+- `github/` - All GitHub App code
+- `github/client.ts` - GitHub API wrapper
+- `github/handlers/` - GitHub webhook handlers
+- `github/actions.ts`, `checks.ts`, `context.ts`, `rules.ts` - GitHub-specific logic
+
+### Slack Code  
+- `slack/` - All Slack App code
+- `slack/client.ts` - Slack API wrapper
+- `slack/handlers/commands.ts` - Slack event routing (THIN)
+- `slack/services/*.ts` - Complex command logic
+
+### Domain Code
+- `domain/` - ONLY platform-agnostic business logic
+- NO GitHub or Slack imports allowed in domain/
+- Use dependency injection for platform clients
+
+### Shared Code
+- `shared/` - Types, utilities used by multiple platforms
+- `logger.ts` - Shared logger interface
+
+## Handler vs Service Pattern
+
+**Handlers (THIN):**
+- Parse events/commands
+- Route to appropriate service
+- Return simple responses
+- NO business logic
+- NO API calls
+
+**Services (COMPLEX):**
+- Business logic
+- Data fetching
+- Complex formatting
+- Cross-platform coordination
+
+## Logging
+- Use `Logger` interface from `logger.ts`
+- NEVER use `console.log`, `console.error`, etc.
+- Pass logger via dependency injection
+
+## Import Paths
+After refactoring, imports must be:
+- `shared/types` (not `domain/types`)
+- `github/client` (not `domain/github-client`)
+- `slack/client` (not `domain/slack-client`)
+- `../config` when in `github/` or `slack/`
+
+## Validation
+Before completing:
+- [ ] Code is in correct folder per architecture
+- [ ] Handlers are thin, services have logic
+- [ ] Using Logger interface, not console
+- [ ] Imports match new structure
+- [ ] `npm run build` passes

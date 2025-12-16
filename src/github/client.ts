@@ -1,5 +1,6 @@
 import { Context } from 'probot';
-import { ApprovalResult, MergeResult, CheckStatus } from './types';
+import { ApprovalResult, MergeResult, CheckStatus } from '../shared/types';
+import { Logger } from '../logger';
 
 type Octokit = Context['octokit'];
 
@@ -8,7 +9,10 @@ type Octokit = Context['octokit'];
  * Abstracts GitHub API calls for easier testing and reuse across integrations.
  */
 export class GitHubClient {
-  constructor(private octokit: Octokit) {}
+  constructor(
+    private octokit: Octokit,
+    private logger?: Logger,
+  ) {}
 
   /**
    * Approve a pull request.
@@ -251,17 +255,34 @@ export class GitHubClient {
    */
   async searchUserByEmail(email: string): Promise<string | null> {
     try {
+      this.logger?.debug({ email }, 'Searching GitHub user by email');
+      
       const { data } = await this.octokit.rest.search.users({
         q: `${email} in:email`,
       });
 
+      this.logger?.debug({
+        total_count: data.total_count,
+        items_count: data.items?.length || 0,
+        items: data.items?.map(u => ({ login: u.login, email: u.email }))
+      }, 'GitHub user search response');
+
       if (data.items && data.items.length > 0) {
-        return data.items[0].login;
+        const username = data.items[0].login;
+        this.logger?.debug({ username }, 'Found GitHub username');
+        return username;
       }
 
+      this.logger?.debug({ email }, 'No GitHub user found with email');
       return null;
-    } catch (error) {
-      throw new Error(`Failed to search user by email: ${error}`);
+    } catch (error: any) {
+      this.logger?.error({
+        email,
+        message: error.message,
+        status: error.status,
+        response: error.response?.data
+      }, 'Error searching GitHub user');
+      throw new Error(`Failed to search user by email: ${error.message || error}`);
     }
   }
 }

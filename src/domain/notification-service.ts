@@ -1,6 +1,6 @@
-import { SlackClient } from './slack-client';
-import { Logger } from './pr-service';
-import { PullRequestIdentifier } from './types';
+import { SlackClient } from '../slack/client';
+import { Logger } from '../logger';
+import { PullRequestIdentifier } from '../shared/types';
 
 /**
  * Notification service for sending alerts across platforms.

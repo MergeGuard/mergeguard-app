@@ -1,5 +1,5 @@
 import { Context } from 'probot';
-import { SemverLevel } from './config';
+import { SemverLevel } from '../config';
 
 /**
  * Represents the evaluated context of a pull request for rule matching.

@@ -1,20 +1,11 @@
 import { WebClient } from '@slack/web-api';
 import { Context } from 'probot';
-import { GitHubClient } from '../../domain/github-client';
-import { SlackClient } from '../../domain/slack-client';
-import { Logger } from '../../domain/pr-service';
+import { GitHubClient } from '../../github/client';
+import { SlackClient } from '../client';
+import { Logger } from '../../logger';
+import { PRStatusInfo } from '../types';
 
 type Octokit = Context['octokit'];
-
-export interface PRStatusInfo {
-  number: number;
-  title: string;
-  repo: string;
-  url: string;
-  daysWaiting: number;
-  reviewers: string[];
-  state: 'open' | 'merged' | 'closed';
-}
 
 export class StatusService {
   private slackClient: SlackClient;
@@ -26,7 +17,7 @@ export class StatusService {
     octokit: Octokit,
   ) {
     this.slackClient = new SlackClient(slackWebClient);
-    this.githubClient = new GitHubClient(octokit);
+    this.githubClient = new GitHubClient(octokit, logger);
   }
 
   /**

@@ -1,7 +1,7 @@
 import { App as SlackApp } from '@slack/bolt';
 import { Context } from 'probot';
-import { Logger } from '../../domain/pr-service';
-import { StatusService } from '../services/status-service';
+import { Logger } from '../../logger';
+import { StatusService } from '../services/status';
 
 type Octokit = Context['octokit'];
 

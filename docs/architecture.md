@@ -6,53 +6,112 @@ This document describes the source code structure and responsibilities of each m
 
 ```
 src/
-├── index.ts              # Probot app entry point - event wiring only
-├── config.ts             # Configuration types and loading
-├── rules.ts              # Rule evaluation logic
-├── context.ts            # Pull request context building
-├── checks.ts             # GitHub Check Run creation
-├── actions.ts            # Action execution (autoApprove, autoMerge, etc.)
-└── handlers/
-    └── pull-request.ts   # Pull request event handler
+├── index.ts                    # Probot app entry point - orchestrates GitHub & Slack apps
+├── logger.ts                   # Shared logger interface
+├── config.ts                   # Configuration types and loading
+│
+├── shared/                     # Platform-agnostic shared code
+│   └── types.ts               # Common type definitions (ApprovalResult, MergeResult, etc.)
+│
+├── domain/                     # Pure business logic services
+│   ├── pr-service.ts          # PR approval/merge business logic
+│   └── notification-service.ts # Notification orchestration
+│
+├── github/                     # GitHub App implementation
+│   ├── index.ts               # GitHub app initialization
+│   ├── client.ts              # GitHub API wrapper
+│   ├── actions.ts             # Rule actions (autoApprove, autoMerge)
+│   ├── checks.ts              # GitHub Check Run creation
+│   ├── context.ts             # PR context building
+│   ├── rules.ts               # Rule evaluation logic
+│   └── handlers/
+│       └── pull-request.ts    # Pull request event handler
+│
+└── slack/                      # Slack App implementation
+    ├── index.ts               # Slack Bolt app initialization
+    ├── client.ts              # Slack API wrapper
+    ├── types.ts               # Slack-specific type definitions
+    ├── handlers/
+    │   └── commands.ts        # Slash commands and event handlers
+    └── services/
+        └── status.ts          # Status command business logic
 ```
 
 ## Module Responsibilities
 
-### `index.ts`
+### Root Level
+
+#### `index.ts`
 **Purpose:** Probot application entry point
 
-- Registers event handlers with Probot
-- Wires GitHub webhook events to appropriate handlers
+- Orchestrates GitHub and Slack app initialization
+- Wires up both integrations
 - Contains no business logic
 
 ```typescript
 export default function reviewStackApp(app: Probot): void {
-  app.on('ping', ...);
-  app.on([...PULL_REQUEST_EVENTS], handlePullRequest);
+  initializeGitHubApp(app);
+  initializeSlack(app).then(...);
 }
 ```
 
-### `config.ts`
+#### `logger.ts`
+**Purpose:** Shared logger interface
+
+- Defines Logger interface compatible with Probot's pino logger
+- Used across entire application for consistent logging
+- Respects LOG_LEVEL environment variable
+
+#### `config.ts`
 **Purpose:** Configuration management
 
 - Defines TypeScript interfaces for configuration (`Rule`, `RuleConditions`, `RuleRequirements`, `RuleActions`)
 - Loads configuration from `.github/reviewstack.yml`
 - Normalizes and validates configuration
 
-### `rules.ts`
-**Purpose:** Rule evaluation engine
+### `shared/`
+**Purpose:** Platform-agnostic shared code
 
-- Evaluates rules against pull request context
-- Determines which rules match based on conditions
-- Calculates unmet requirements for matched rules
+#### `types.ts`
+- Common type definitions used across platforms
+- `ApprovalResult`, `MergeResult`, `CheckStatus`
+- `PullRequestIdentifier`, `PullRequest`
+
+### `domain/`
+**Purpose:** Pure business logic services
+
+#### `pr-service.ts`
+- PR approval and merge business logic
+- Independent of GitHub/Slack presentation layers
+- Orchestrates GitHubClient calls
+
+#### `notification-service.ts`
+- Cross-platform notification orchestration
+- Coordinates between GitHub, Slack, and other channels
+- Pure business logic, delegates to platform clients
+
+### `github/`
+**Purpose:** GitHub App implementation
+
+#### `index.ts`
+- Initializes GitHub app event handlers
+- Registers webhook event listeners with Probot
+
+#### `client.ts`
+- GitHub API wrapper (thin layer over Octokit)
+- Methods: approvePullRequest, mergePullRequest, getCheckRuns, searchUserByEmail, etc.
+- Includes optional logger for debugging
+
+#### `rules.ts`
+- Rule evaluation engine
+- Evaluates rules against PR context
+- Determines which rules match and calculates unmet requirements
 - Pure functions with no side effects
 
-### `context.ts`
-**Purpose:** Pull request context building
-
+#### `context.ts`
+- Builds PR context for rule evaluation
 - Fetches PR files from GitHub API
 - Collects current approvals from reviews
-- Builds a `PullRequestContext` object for rule evaluation
 
 ```typescript
 interface PullRequestContext {
@@ -61,27 +120,25 @@ interface PullRequestContext {
   labels: string[];
   author: string;
   approvals: Set<string>;
+  title: string;
+  semverLevel: SemverLevel | null;
 }
 ```
 
-### `checks.ts`
-**Purpose:** GitHub Check Run management
+#### `checks.ts`
+- Creates and updates GitHub Check Runs
+- Provides status and summary for ReviewStack checks
+- Helper for "no rules configured" neutral check
 
-- Creates GitHub Check Runs with status and summary
-- Provides helper for "no rules configured" neutral check
-
-### `actions.ts`
-**Purpose:** Rule action execution
-
+#### `actions.ts`
 - Executes actions defined in matched rules
 - Currently supports:
-  - `autoApprove`: Submits an approval review on behalf of the bot
-- Future: `autoMerge`, `mergeMethod`
+  - `autoApprove`: Submits approval review
+  - `autoMerge`: Merges PR when checks pass
+- Uses domain services (PullRequestService)
 
-### `handlers/pull-request.ts`
-**Purpose:** Pull request event orchestration
-
-- Main business logic for PR evaluation
+#### `handlers/pull-request.ts`
+- Main PR event orchestration
 - Coordinates between modules:
   1. Load configuration
   2. Build PR context
@@ -90,43 +147,203 @@ interface PullRequestContext {
   5. Execute actions (if requirements satisfied)
 - Handles logging at each step
 
+### `slack/`
+**Purpose:** Slack App implementation
+
+#### `index.ts`
+- Initializes Slack Bolt app
+- Configures Socket Mode or HTTP mode
+- Registers event handlers and slash commands
+
+#### `client.ts`
+- Slack API wrapper (thin layer over Slack WebClient)
+- Methods: postMessage, updateMessage, sendDirectMessage, getUserInfo, etc.
+
+#### `types.ts`
+**Purpose:** Slack-specific type definitions
+
+- Presentation models for Slack UI (e.g., `PRStatusInfo` for status command display)
+- Slack-specific data structures
+- NOT for shared domain types (those go in `shared/types.ts`)
+
+**Rule:** Keep platform-specific view models here, not in services
+
+#### `handlers/commands.ts`
+**Purpose:** Routing and simple command responses
+
+- Receives Slack events (slash commands, app mentions, messages)
+- Parses command text (e.g., `/reviewstack status` → "status")
+- Handles **simple** commands directly (help text, basic responses)
+- Delegates to `services/` for complex operations
+- **Rule:** Keep handlers thin - no business logic, just routing
+
+```typescript
+// Example: Simple command handled directly
+if (text === 'help') {
+  await say('Help text...');
+}
+
+// Example: Complex command delegated to service
+if (text === 'status') {
+  const result = await statusService.getStatusForUser(userId);
+  await say(statusService.formatStatusMessage(result));
+}
+```
+
+#### `services/status.ts`
+**Purpose:** Complex business logic for status command
+
+- Links Slack users to GitHub users via email
+- Fetches PRs waiting for review using GitHub API
+- Formats detailed status messages for Slack
+- Contains testable business logic independent of Slack event structure
+
+**Note:** All complex Slack command logic should live in `services/`, not in handlers. Handlers are just thin routing layers.
+
 ## Data Flow
 
+### GitHub Webhook Event Flow
 ```
 GitHub Webhook Event
         │
         ▼
-   index.ts (routes to handler)
+   index.ts (routes to GitHub app)
         │
         ▼
-handlers/pull-request.ts
+github/index.ts (event handlers)
+        │
+        ▼
+github/handlers/pull-request.ts
         │
         ├──► config.ts (load rules)
         │
-        ├──► context.ts (build PR context)
+        ├──► github/context.ts (build PR context)
         │
-        ├──► rules.ts (evaluate rules)
+        ├──► github/rules.ts (evaluate rules)
         │
-        ├──► checks.ts (create check run)
+        ├──► github/checks.ts (create check run)
         │
-        └──► actions.ts (execute actions if satisfied)
+        ├──► github/actions.ts
+        │         │
+        │         └──► domain/pr-service.ts
+        │                   │
+        │                   └──► github/client.ts (GitHub API)
+        │
+        └──► domain/notification-service.ts
+                  │
+                  └──► slack/client.ts (Slack API)
+```
+
+### Slack Command Flow
+```
+Slack Socket Mode Event
+        │
+        ▼
+   index.ts (routes to Slack app)
+        │
+        ▼
+slack/index.ts (Bolt app)
+        │
+        ▼
+slack/handlers/commands.ts
+        │
+        └──► slack/services/status.ts
+                  │
+                  ├──► slack/client.ts (get user email)
+                  │
+                  └──► github/client.ts (search PRs)
 ```
 
 ## Design Principles
 
-1. **Separation of Concerns**: Each module has a single responsibility
-2. **Testability**: Modules can be tested independently with mocked dependencies
-3. **Pure Functions**: Rule evaluation is side-effect free
-4. **Thin Entry Point**: `index.ts` contains no business logic, only event wiring
+1. **Platform Separation**: GitHub and Slack code live in separate folders with clear boundaries
+2. **Domain Services**: Pure business logic in `domain/` is platform-agnostic and reusable
+3. **Client Pattern**: Each platform has a thin API wrapper (`github/client.ts`, `slack/client.ts`)
+4. **Handlers vs Services**: 
+   - **Handlers** = Thin routing layer, parse inputs, simple responses
+   - **Services** = Complex business logic, data fetching, formatting
+5. **Separation of Concerns**: Each module has a single responsibility
+6. **Testability**: Modules can be tested independently with mocked dependencies
+7. **Pure Functions**: Rule evaluation is side-effect free
+8. **Thin Entry Points**: Entry points (`index.ts`, handlers) contain no business logic, only orchestration
 
-## Testing
+## Architectural Rules
+
+**MUST follow these rules when making code changes:**
+
+### File Placement
+- ✅ GitHub-specific code → `github/`
+- ✅ Slack-specific code → `slack/`
+- ✅ Platform-agnostic business logic → `domain/`
+- ✅ Shared types/utilities → `shared/`
+- ✅ API wrappers → `<platform>/client.ts`
+- ❌ Never mix platform code (e.g., no Slack code in `github/`)
+
+### Handler Responsibilities
+- ✅ Parse and route events/commands
+- ✅ Simple text responses (help, confirmations)
+- ✅ Delegate complex logic to services
+- ❌ No API calls directly in handlers
+- ❌ No business logic in handlers
+- ❌ No complex data transformations
+
+### Service Responsibilities
+- ✅ Complex business logic
+- ✅ Data fetching and aggregation
+- ✅ Cross-platform coordination
+- ✅ Formatting complex responses
+- ❌ No direct event handling
+- ❌ No framework-specific code (use clients)
+
+### Client Responsibilities
+- ✅ Thin wrappers around platform SDKs
+- ✅ Method-based API (not exposing raw SDK)
+- ✅ Optional error handling/logging
+- ❌ No business logic
+- ❌ No cross-platform dependencies
+
+### Domain Service Rules
+- ✅ Pure business logic only
+- ✅ Platform-agnostic interfaces
+- ✅ Use dependency injection (clients passed in)
+- ❌ No direct API calls
+- ❌ No platform-specific imports (GitHub, Slack SDKs)
+
+## Testing Strategy
 
 | Module | Test Strategy |
 |--------|---------------|
 | `index.ts` | Integration tests with nock |
-| `handlers/pull-request.ts` | Integration tests with nock |
-| `context.ts` | Unit tests with mocked Octokit |
-| `checks.ts` | Unit tests with mocked Octokit |
-| `actions.ts` | Unit tests with mocked Octokit |
-| `rules.ts` | Pure unit tests (no mocks needed) |
+| `github/handlers/pull-request.ts` | Integration tests with nock |
+| `github/context.ts` | Unit tests with mocked Octokit |
+| `github/checks.ts` | Unit tests with mocked Octokit |
+| `github/actions.ts` | Unit tests with mocked Octokit |
+| `github/rules.ts` | Pure unit tests (no mocks needed) |
+| `github/client.ts` | Unit tests with mocked Octokit |
+| `slack/client.ts` | Unit tests with mocked WebClient |
+| `slack/services/status.ts` | Unit tests with mocked clients |
+| `domain/pr-service.ts` | Unit tests with mocked GitHubClient |
+| `domain/notification-service.ts` | Unit tests with mocked SlackClient |
 | `config.ts` | Unit tests with mocked context |
+
+## Adding New Platforms
+
+To add a new platform (e.g., Discord, Microsoft Teams):
+
+1. Create `src/<platform>/` folder
+2. Add `index.ts` for initialization
+3. Add `client.ts` for API wrapper
+4. Add handlers and services as needed
+5. Reuse `domain/` services for business logic
+6. Wire up in `src/index.ts`
+
+Example for Discord:
+```
+src/discord/
+├── index.ts           # Discord bot initialization
+├── client.ts          # Discord API wrapper
+├── handlers/
+│   └── commands.ts    # Discord slash commands
+└── services/
+    └── status.ts      # Discord-specific status logic
+```
