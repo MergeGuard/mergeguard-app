@@ -285,6 +285,63 @@ export class GitHubClient {
   }
 
   /**
+   * Check if a user is a member of a team.
+   * Team slug should be just the team name, not org/team.
+   */
+  async isTeamMember(
+    org: string,
+    teamSlug: string,
+    username: string,
+  ): Promise<boolean> {
+    try {
+      await this.octokit.rest.teams.getMembershipForUserInOrg({
+        org,
+        team_slug: teamSlug,
+        username,
+      });
+      return true;
+    } catch (error: any) {
+      // 404 means user is not a member
+      if (error.status === 404) {
+        return false;
+      }
+      this.logger?.error({ org, teamSlug, username, error }, 'Failed to check team membership');
+      throw error;
+    }
+  }
+
+  /**
+   * Get team members for multiple teams.
+   * Returns a map of team slug to array of member usernames.
+   */
+  async getTeamMembers(
+    org: string,
+    teamSlugs: string[],
+  ): Promise<Map<string, Set<string>>> {
+    const teamMembers = new Map<string, Set<string>>();
+
+    for (const teamSlug of teamSlugs) {
+      try {
+        const members = await this.octokit.paginate(
+          this.octokit.rest.teams.listMembersInOrg,
+          {
+            org,
+            team_slug: teamSlug,
+            per_page: 100,
+          },
+        );
+        teamMembers.set(teamSlug, new Set(members.map((m: any) => m.login)));
+      } catch (error: any) {
+        this.logger?.error({ org, teamSlug, error }, 'Failed to get team members');
+        // If we can't get team members, set empty set
+        teamMembers.set(teamSlug, new Set());
+      }
+    }
+
+    return teamMembers;
+  }
+
+  /**
    * Find an existing ReviewStack comment on a PR.
    * Looks for comments with the ReviewStack auto-generated marker.
    */

@@ -67,6 +67,7 @@ ReviewStack will now automatically evaluate your pull requests and apply the con
 rules:
   - name: "Rule name"           # Required
     description: "Description"  # Optional
+    priority: 10                # Optional: Lower number = higher priority (default: 100)
     if: { ... }                 # Optional: Conditions
     require: { ... }            # Optional: Requirements
     action: { ... }             # Optional: Actions
@@ -88,9 +89,8 @@ rules:
 | Property | Type | Description |
 |----------|------|-------------|
 | `approvals` | number | Number of required approvals |
-| `fromOwners` | boolean | Require approvals from CODEOWNERS |
-| `teams` | string[] | Required team approvals |
-| `users` | string[] | Required user approvals |
+| `teams` | string[] | Teams that must approve (at least one member from each team) |
+| `users` | string[] | Users that must approve (all listed users must approve) |
 
 ### Actions (`action`)
 

@@ -20,20 +20,33 @@ rules:
         - ".github/workflows/**"
     require:
       approvals: 2
+      users:
+        - "gfleury"
       teams:
         - "rs-team-a"
-        - "gfleury"
 
   - name: "Dependabot patch updates"
     description: "Patch-level dependency updates can be auto-approved and auto-merged."
     if:
       author: "dependabot[bot]"
-      semverLevel: ["patch", "minor", "major"] 
+      semverLevel: ["patch", "minor", "major"]
     action:
       autoApprove: true
       autoMerge:
         requireChecks: true
         mergeMethod: "squash"
+
+  - name: "Emergency hotfix"
+    description: "Patches labeled as hotfix or urgent require immediate review."
+    priority: 1
+    if:
+      labels:
+        - "hotfix"
+        - "urgent"
+    require:
+      approvals: 1
+      teams:
+        - "on-call-engineer"
 
   - name: "Default policy"
     description: "Default rule that applies when no other rules match."

@@ -59,7 +59,6 @@ describe('ReviewStack Configuration Schema', () => {
             },
             require: {
               approvals: 2,
-              fromOwners: true,
               teams: ['platform'],
               users: ['admin'],
             },

@@ -135,29 +135,6 @@ export class PullRequestService {
   }
 
   /**
-   * Add labels to a pull request.
-   */
-  async addLabels(
-    owner: string,
-    repo: string,
-    issue_number: number,
-    labels: string[],
-    prIdentifier: PullRequestIdentifier,
-  ): Promise<boolean> {
-    try {
-      this.logger.info({ ...prIdentifier, labels }, 'Adding labels to PR');
-
-      // Note: This would need the GitHub client to implement addLabels
-      // Left as placeholder for future implementation
-
-      return true;
-    } catch (error) {
-      this.logger.error({ ...prIdentifier, error }, 'Failed to add labels');
-      return false;
-    }
-  }
-
-  /**
    * Create or update the merge readiness comment on a PR.
    * This provides detailed status about matched rules, approvals, and checks.
    */
@@ -302,13 +279,16 @@ export class PullRequestService {
 
     // Team requirements (if any)
     if (rule.require?.teams?.length > 0) {
-      section += `- **Required Teams:** ${rule.require.teams.map((t: string) => `@${t}`).join(', ')}\n`;
+      section += `- **Required Teams:**\n`;
+      for (const team of rule.require.teams) {
+        const teamApprovers = prContext.teamApprovals?.get(team);
+        const hasApproval = teamApprovers && teamApprovers.size > 0;
+        const checkMark = hasApproval ? '✅' : '⬜';
+        const approversList = hasApproval ? ` (${Array.from(teamApprovers as Set<string>).map((u) => `@${u}`).join(', ')})` : '';
+        section += `  - ${checkMark} @${team}${approversList}\n`;
+      }
     }
 
-    // Owner requirements (if any)
-    if (rule.require?.fromOwners) {
-      section += `- **Code Owners:** Approval from code owners required\n`;
-    }
 
     // Unmet reasons
     if (unmetReasons.length > 0) {

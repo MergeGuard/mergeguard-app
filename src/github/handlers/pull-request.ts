@@ -1,6 +1,6 @@
 import { Context } from 'probot';
 import { loadReviewStackConfig } from '../../config';
-import { evaluateRules, RuleEvaluation } from '../rules';
+import { evaluateRules, filterByPriority, RuleEvaluation } from '../rules';
 import { buildPullRequestContext, createPullRequestIdentifier, PullRequestContext } from '../context';
 import { createCheckRun, createNoRulesCheck, CheckConclusion } from '../checks';
 import { GitHubClient } from '../client';
@@ -24,10 +24,19 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
     return;
   }
 
-  const prContext = await buildPullRequestContext(context, pr);
+  // Collect all required teams from all rules to check team memberships
+  const requiredTeams = Array.from(
+    new Set(
+      config.rules
+        .flatMap((rule) => rule.require?.teams || [])
+    )
+  );
+
+  const prContext = await buildPullRequestContext(context, pr, requiredTeams);
   logEvaluationContext(context, prIdentifier, prContext);
 
-  const evaluations = evaluateRules(config.rules, prContext);
+  const allEvaluations = evaluateRules(config.rules, prContext);
+  const evaluations = filterByPriority(allEvaluations);
   const matchedRules = evaluations.filter((e) => e.matched);
   const unmetRules = matchedRules.filter((e) => e.unmetReasons.length > 0);
 

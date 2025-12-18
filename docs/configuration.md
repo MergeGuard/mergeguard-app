@@ -37,7 +37,34 @@ Each rule has four main sections:
 ```yaml
 - name: "Rule name"          # Required: Unique identifier
   description: "Description" # Optional: Human-readable description
+  priority: 10               # Optional: Rule priority (lower = higher, default: 100)
 ```
+
+**Priority System:**
+
+When multiple rules match a PR, priority determines which rules are enforced:
+
+- **Lower number = higher priority** (0 is highest, 100 is default)
+- **Only rules with the highest priority are enforced**
+- **Multiple rules with the same priority are all enforced**
+
+Example:
+```yaml
+rules:
+  - name: "Emergency hotfix"
+    priority: 10              # High priority - overrides other rules
+    if:
+      labels: ["hotfix"]
+    require:
+      approvals: 1
+
+  - name: "Default policy"
+    # priority: 100 (default)
+    require:
+      approvals: 2
+```
+
+If a PR has the "hotfix" label, only the emergency rule (priority 10) is enforced, not the default.
 
 ### 2. Conditions (`if`)
 
@@ -63,7 +90,6 @@ Define what's needed for the PR to pass this rule.
 ```yaml
 require:
   approvals: 2
-  fromOwners: true
   teams:
     - "platform-team"
   users:
@@ -217,24 +243,9 @@ require:
 - Different requirements by change size
 - Scaling review process
 
-### `fromOwners`
-
-Whether approvals must come from CODEOWNERS.
-
-```yaml
-require:
-  approvals: 1
-  fromOwners: true  # Must be from CODEOWNERS file
-```
-
-**Use cases:**
-- Enforce code ownership
-- Ensure domain expertise
-- Maintain accountability
-
 ### `teams`
 
-GitHub teams that must approve (requires GitHub team permissions).
+GitHub teams that must approve. **At least one member from each listed team must approve.**
 
 ```yaml
 require:
@@ -243,6 +254,11 @@ require:
     - "security-team"
 ```
 
+**Behavior:**
+- Validates that at least one member from each team has approved
+- Team membership is automatically checked via GitHub API
+- Works independently with the `approvals` count requirement
+
 **Use cases:**
 - Cross-functional review
 - Security approval gates
@@ -250,7 +266,7 @@ require:
 
 ### `users`
 
-Specific GitHub users that must approve.
+Specific GitHub users that must approve. **All listed users must approve.**
 
 ```yaml
 require:
@@ -258,6 +274,10 @@ require:
     - "tech-lead"
     - "security-expert"
 ```
+
+**Behavior:**
+- Validates that each specified user has approved
+- All users in the list must approve before requirements are satisfied
 
 **Use cases:**
 - Senior review requirement
@@ -335,14 +355,12 @@ rules:
       maxLocChanged: 50
     require:
       approvals: 1
-      fromOwners: true
 
   - name: "Large changes"
     if:
       maxLocChanged: 500
     require:
       approvals: 2
-      fromOwners: true
 ```
 
 ### Example 2: Infrastructure Protection
@@ -407,7 +425,6 @@ rules:
       semverLevel: "major"
     require:
       approvals: 1
-      fromOwners: true
 ```
 
 ### Example 4: Documentation Fast-Track
@@ -457,7 +474,6 @@ rules:
   - name: "Default policy"
     require:
       approvals: 1
-      fromOwners: true
 ```
 
 ### 2. Use Descriptive Names

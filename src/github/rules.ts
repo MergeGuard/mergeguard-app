@@ -38,6 +38,33 @@ export function evaluateRules(
   return conditionalEvaluations;
 }
 
+/**
+ * Filters evaluations to only include those with the highest priority (lowest number).
+ * If all rules have the same priority, returns all matched rules.
+ */
+export function filterByPriority(evaluations: RuleEvaluation[]): RuleEvaluation[] {
+  const matchedEvaluations = evaluations.filter(e => e.matched);
+  
+  if (matchedEvaluations.length === 0) {
+    return evaluations;
+  }
+  
+  // Find the highest priority (lowest number)
+  const highestPriority = Math.min(
+    ...matchedEvaluations.map(e => e.rule.priority ?? 100)
+  );
+  
+  // Filter matched rules to only those with the highest priority
+  const priorityFilteredMatched = matchedEvaluations.filter(
+    e => (e.rule.priority ?? 100) === highestPriority
+  );
+  
+  // Include all non-matched evaluations for reporting
+  const nonMatched = evaluations.filter(e => !e.matched);
+  
+  return [...priorityFilteredMatched, ...nonMatched];
+}
+
 function evaluateRule(rule: Rule, pr: PullRequestContext): RuleEvaluation {
   const matchReasons: string[] = [];
 
@@ -178,13 +205,16 @@ function buildUnmetReasons(requirements: RuleRequirements | undefined, pr: PullR
   }
 
   if (requirements.teams?.length) {
-    unmet.push(
-      `Team approvals required (${requirements.teams.join(', ')}). Team membership checks are not yet automatic; please ensure a team member approves.`,
-    );
-  }
-
-  if (requirements.fromOwners) {
-    unmet.push('Owner approvals required. CODEOWNERS resolution is not yet automated in this preview.');
+    const missingTeams: string[] = [];
+    for (const team of requirements.teams) {
+      const teamApprovers = pr.teamApprovals.get(team);
+      if (!teamApprovers || teamApprovers.size === 0) {
+        missingTeams.push(team);
+      }
+    }
+    if (missingTeams.length > 0) {
+      unmet.push(`Awaiting approvals from teams: ${missingTeams.join(', ')}.`);
+    }
   }
 
   return unmet;
