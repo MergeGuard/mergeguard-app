@@ -135,29 +135,6 @@ export class PullRequestService {
   }
 
   /**
-   * Add labels to a pull request.
-   */
-  async addLabels(
-    owner: string,
-    repo: string,
-    issue_number: number,
-    labels: string[],
-    prIdentifier: PullRequestIdentifier,
-  ): Promise<boolean> {
-    try {
-      this.logger.info({ ...prIdentifier, labels }, 'Adding labels to PR');
-
-      // Note: This would need the GitHub client to implement addLabels
-      // Left as placeholder for future implementation
-
-      return true;
-    } catch (error) {
-      this.logger.error({ ...prIdentifier, error }, 'Failed to add labels');
-      return false;
-    }
-  }
-
-  /**
    * Create or update the merge readiness comment on a PR.
    * This provides detailed status about matched rules, approvals, and checks.
    */
