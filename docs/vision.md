@@ -26,8 +26,7 @@ To empower engineering teams with a smart, adaptive, and policy-driven code revi
   - Lines of Code (LOC) changed. ✅
   - Types or paths of files modified. ✅
   - PR metadata (e.g. labels, author). ✅
-  - Source (e.g. Dependabot, Renovate). ✅
-  - Semver levels for dependency updates. ✅
+  - Semver levels for dependency updates (Dependabot). ✅
 
 ### 3. **Merge Readiness Validation** ✅ Implemented
 - Posts a dynamic comment on each PR summarizing what's needed for merge (e.g. remaining reviewers, failing checks).
@@ -198,7 +197,7 @@ Once all items are checked, this PR becomes mergeable according to your team pol
 - Configuration validation with JSON Schema
 - Comprehensive test suite
 
-### 🔮 Planned (Future)
+### 🔮 Planned (Future
 - Smart reviewer assignment and rotation
 - Slack integration (notifications, status awareness)
 - Stacked PR support
