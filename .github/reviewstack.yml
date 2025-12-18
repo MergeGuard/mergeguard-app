@@ -20,9 +20,10 @@ rules:
         - ".github/workflows/**"
     require:
       approvals: 2
+      users:
+        - "gfleury"
       teams:
         - "rs-team-a"
-        - "gfleury"
 
   - name: "Dependabot patch updates"
     description: "Patch-level dependency updates can be auto-approved and auto-merged."
