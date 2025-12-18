@@ -12,14 +12,17 @@ rules:
       autoMerge:
         requireChecks: true
 
-  - name: "Schema changes needs 2 approvals"
-    description: "Schema changes needs 2 reviews."
+  - name: "Schema and CI changes needs 2 approvals"
+    description: "Schema and CI changes needs 2 reviews."
     if:
       paths:
         - "schema/**"
         - ".github/workflows/**"
     require:
       approvals: 2
+      teams:
+        - "rs-team-a"
+        - "gfleury"
 
   - name: "Dependabot patch updates"
     description: "Patch-level dependency updates can be auto-approved and auto-merged."
