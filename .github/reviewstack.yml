@@ -38,6 +38,7 @@ rules:
 
   - name: "Emergency hotfix"
     description: "Patches labeled as hotfix or urgent require immediate review."
+    priority: 1
     if:
       labels:
         - "hotfix"
