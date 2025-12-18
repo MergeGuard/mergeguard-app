@@ -218,7 +218,7 @@ require:
 
 ### `teams`
 
-GitHub teams that must approve (requires GitHub team permissions).
+GitHub teams that must approve. **At least one member from each listed team must approve.**
 
 ```yaml
 require:
@@ -227,6 +227,11 @@ require:
     - "security-team"
 ```
 
+**Behavior:**
+- Validates that at least one member from each team has approved
+- Team membership is automatically checked via GitHub API
+- Works independently with the `approvals` count requirement
+
 **Use cases:**
 - Cross-functional review
 - Security approval gates
@@ -234,7 +239,7 @@ require:
 
 ### `users`
 
-Specific GitHub users that must approve.
+Specific GitHub users that must approve. **All listed users must approve.**
 
 ```yaml
 require:
@@ -242,6 +247,10 @@ require:
     - "tech-lead"
     - "security-expert"
 ```
+
+**Behavior:**
+- Validates that each specified user has approved
+- All users in the list must approve before requirements are satisfied
 
 **Use cases:**
 - Senior review requirement

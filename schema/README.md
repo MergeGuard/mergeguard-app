@@ -53,8 +53,8 @@ rules:
 | Property | Type | Description |
 |----------|------|-------------|
 | `approvals` | integer (≥0) | Number of approvals required |
-| `teams` | string[] | GitHub teams that must approve |
-| `users` | string[] | GitHub users that must approve |
+| `teams` | string[] | GitHub teams that must approve (at least one member from each team) |
+| `users` | string[] | GitHub users that must approve (all listed users must approve) |
 
 ### Action Properties (`action`)
 

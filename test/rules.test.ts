@@ -9,6 +9,7 @@ function createContext(overrides: Partial<PullRequestEvaluationContext> = {}): P
     labels: [],
     author: 'developer',
     approvals: new Set(),
+    teamApprovals: new Map(),
     title: 'Test PR',
     semverLevel: null,
     stackedPRDependency: null,
@@ -225,7 +226,7 @@ describe('evaluateRules', () => {
 
       expect(result.matched).toBe(true);
       expect(result.unmetReasons).toContainEqual(
-        expect.stringContaining('Team approvals required (platform-team)')
+        expect.stringContaining('Awaiting approvals from teams: platform-team')
       );
     });
   });
@@ -617,6 +618,77 @@ describe('evaluateRules', () => {
       const [result] = evaluateRules([catchAllRule], context);
 
       expect(result.matched).toBe(true);
+    });
+  });
+
+  describe('Rules with team requirements', () => {
+    const teamRequirementRule: Rule = {
+      name: 'Team approval required',
+      if: {
+        paths: ['src/**'],
+      },
+      require: {
+        approvals: 2,
+        teams: ['platform-team', 'security-team'],
+      },
+    };
+
+    it('should require approval from each team', () => {
+      const context = createContext({
+        totalLocChanged: 100,
+        files: ['src/app.ts'],
+        labels: [],
+        author: 'developer',
+        approvals: new Set(['alice', 'bob']),
+        teamApprovals: new Map([
+          ['platform-team', new Set(['alice'])],
+          ['security-team', new Set()], // No approval from security-team
+        ]),
+      });
+
+      const [result] = evaluateRules([teamRequirementRule], context);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toContain('Awaiting approvals from teams: security-team.');
+    });
+
+    it('should be satisfied when all teams have approved', () => {
+      const context = createContext({
+        totalLocChanged: 100,
+        files: ['src/app.ts'],
+        labels: [],
+        author: 'developer',
+        approvals: new Set(['alice', 'bob']),
+        teamApprovals: new Map([
+          ['platform-team', new Set(['alice'])],
+          ['security-team', new Set(['bob'])],
+        ]),
+      });
+
+      const [result] = evaluateRules([teamRequirementRule], context);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toHaveLength(0);
+    });
+
+    it('should list all missing teams', () => {
+      const context = createContext({
+        totalLocChanged: 100,
+        files: ['src/app.ts'],
+        labels: [],
+        author: 'developer',
+        approvals: new Set(['charlie']), // Not a member of required teams
+        teamApprovals: new Map([
+          ['platform-team', new Set()],
+          ['security-team', new Set()],
+        ]),
+      });
+
+      const [result] = evaluateRules([teamRequirementRule], context);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toContain('Missing 1 approval(s): 1/2 collected.');
+      expect(result.unmetReasons).toContain('Awaiting approvals from teams: platform-team, security-team.');
     });
   });
 

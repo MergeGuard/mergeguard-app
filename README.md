@@ -88,8 +88,8 @@ rules:
 | Property | Type | Description |
 |----------|------|-------------|
 | `approvals` | number | Number of required approvals |
-| `teams` | string[] | Required team approvals |
-| `users` | string[] | Required user approvals |
+| `teams` | string[] | Teams that must approve (at least one member from each team) |
+| `users` | string[] | Users that must approve (all listed users must approve) |
 
 ### Actions (`action`)
 

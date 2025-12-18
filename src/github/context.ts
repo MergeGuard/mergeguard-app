@@ -20,6 +20,7 @@ export interface PullRequestContext {
   labels: string[];
   author: string;
   approvals: Set<string>;
+  teamApprovals: Map<string, Set<string>>; // team slug -> set of approving members
   title: string;
   semverLevel: SemverLevel | null;
   stackedPRDependency: StackedPRDependency | null;
@@ -40,6 +41,7 @@ export interface PullRequestIdentifier {
 export async function buildPullRequestContext(
   context: Context<'pull_request'>,
   pr: Context<'pull_request'>['payload']['pull_request'],
+  requiredTeams?: string[],
 ): Promise<PullRequestContext> {
   const owner = context.payload.repository.owner.login;
   const repo = context.payload.repository.name;
@@ -53,6 +55,9 @@ export async function buildPullRequestContext(
   });
 
   const approvals = await collectApprovals(context, owner, repo, pull_number);
+  const teamApprovals = requiredTeams?.length
+    ? await collectTeamApprovals(context, owner, requiredTeams, approvals)
+    : new Map();
   const title = pr.title ?? '';
   const semverLevel = detectSemverLevel(title);
   const stackedPRDependency = await detectStackedPRDependency(context, owner, repo, pr);
@@ -65,6 +70,7 @@ export async function buildPullRequestContext(
     ),
     author: pr.user?.login ?? '',
     approvals,
+    teamApprovals,
     title,
     semverLevel,
     stackedPRDependency,
@@ -99,6 +105,47 @@ async function collectApprovals(
     .map(([user]) => user);
 
   return new Set(approvals);
+}
+
+/**
+ * Collects team approvals by checking which approving users are members of required teams.
+ * Returns a map of team slug to set of approving team members.
+ */
+async function collectTeamApprovals(
+  context: Context<'pull_request'>,
+  org: string,
+  requiredTeams: string[],
+  approvals: Set<string>,
+): Promise<Map<string, Set<string>>> {
+  const teamApprovals = new Map<string, Set<string>>();
+
+  // Get members for all required teams
+  const teamMembersMap = new Map<string, Set<string>>();
+  for (const teamSlug of requiredTeams) {
+    try {
+      const members = await context.octokit.paginate(
+        context.octokit.rest.teams.listMembersInOrg,
+        {
+          org,
+          team_slug: teamSlug,
+          per_page: 100,
+        },
+      );
+      teamMembersMap.set(teamSlug, new Set(members.map((m: any) => m.login)));
+    } catch (error: any) {
+      // If we can't get team members (e.g., team doesn't exist, no permission), set empty
+      context.log.error({ org, teamSlug, error }, 'Failed to get team members');
+      teamMembersMap.set(teamSlug, new Set());
+    }
+  }
+
+  // For each team, find which approvers are members
+  for (const [teamSlug, members] of teamMembersMap.entries()) {
+    const approvingMembers = Array.from(approvals).filter((user) => members.has(user));
+    teamApprovals.set(teamSlug, new Set(approvingMembers));
+  }
+
+  return teamApprovals;
 }
 
 /**

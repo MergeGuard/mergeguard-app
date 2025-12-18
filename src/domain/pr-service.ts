@@ -302,7 +302,14 @@ export class PullRequestService {
 
     // Team requirements (if any)
     if (rule.require?.teams?.length > 0) {
-      section += `- **Required Teams:** ${rule.require.teams.map((t: string) => `@${t}`).join(', ')}\n`;
+      section += `- **Required Teams:**\n`;
+      for (const team of rule.require.teams) {
+        const teamApprovers = prContext.teamApprovals?.get(team);
+        const hasApproval = teamApprovers && teamApprovers.size > 0;
+        const checkMark = hasApproval ? '✅' : '⬜';
+        const approversList = hasApproval ? ` (${Array.from(teamApprovers as Set<string>).map((u) => `@${u}`).join(', ')})` : '';
+        section += `  - ${checkMark} @${team}${approversList}\n`;
+      }
     }
 
 

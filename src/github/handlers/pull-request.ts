@@ -24,7 +24,15 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
     return;
   }
 
-  const prContext = await buildPullRequestContext(context, pr);
+  // Collect all required teams from all rules to check team memberships
+  const requiredTeams = Array.from(
+    new Set(
+      config.rules
+        .flatMap((rule) => rule.require?.teams || [])
+    )
+  );
+
+  const prContext = await buildPullRequestContext(context, pr, requiredTeams);
   logEvaluationContext(context, prIdentifier, prContext);
 
   const evaluations = evaluateRules(config.rules, prContext);

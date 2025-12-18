@@ -178,9 +178,16 @@ function buildUnmetReasons(requirements: RuleRequirements | undefined, pr: PullR
   }
 
   if (requirements.teams?.length) {
-    unmet.push(
-      `Team approvals required (${requirements.teams.join(', ')}). Team membership checks are not yet automatic; please ensure a team member approves.`,
-    );
+    const missingTeams: string[] = [];
+    for (const team of requirements.teams) {
+      const teamApprovers = pr.teamApprovals.get(team);
+      if (!teamApprovers || teamApprovers.size === 0) {
+        missingTeams.push(team);
+      }
+    }
+    if (missingTeams.length > 0) {
+      unmet.push(`Awaiting approvals from teams: ${missingTeams.join(', ')}.`);
+    }
   }
 
   return unmet;
