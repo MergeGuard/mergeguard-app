@@ -1,4 +1,4 @@
-import { evaluateRules, PullRequestEvaluationContext } from '../src/github/rules';
+import { evaluateRules, filterByPriority, PullRequestEvaluationContext } from '../src/github/rules';
 import { Rule, SemverLevel } from '../src/config';
 
 // Helper to create a default context with required fields
@@ -713,6 +713,183 @@ describe('evaluateRules', () => {
 
       expect(result.matched).toBe(true);
       expect(result.unmetReasons).toHaveLength(0);
+    });
+  });
+
+  describe('Rule priority', () => {
+    const highPriorityRule: Rule = {
+      name: 'Emergency hotfix',
+      priority: 10,
+      if: {
+        labels: ['hotfix'],
+      },
+      require: {
+        approvals: 1,
+      },
+    };
+
+    const mediumPriorityRule: Rule = {
+      name: 'Small changes',
+      priority: 50,
+      if: {
+        maxLocChanged: 10,
+      },
+      require: {
+        approvals: 2,
+      },
+    };
+
+    const defaultPriorityRule: Rule = {
+      name: 'Default policy',
+      // priority: 100 (implicit)
+      require: {
+        approvals: 3,
+      },
+    };
+
+    const anotherHighPriorityRule: Rule = {
+      name: 'Critical infrastructure',
+      priority: 10,
+      if: {
+        paths: ['infra/**'],
+      },
+      require: {
+        approvals: 2,
+      },
+    };
+
+    it('should enforce only highest priority rule when single rule matches', () => {
+      const context = createContext({
+        totalLocChanged: 5,
+        files: ['src/app.ts'],
+        labels: ['hotfix'],
+        author: 'developer',
+        approvals: new Set(),
+      });
+
+      const allEvaluations = evaluateRules([highPriorityRule, mediumPriorityRule, defaultPriorityRule], context);
+      const filtered = filterByPriority(allEvaluations);
+      const matched = filtered.filter(e => e.matched);
+
+      expect(matched).toHaveLength(1);
+      expect(matched[0].rule.name).toBe('Emergency hotfix');
+      expect(matched[0].rule.priority).toBe(10);
+    });
+
+    it('should enforce multiple rules with same highest priority', () => {
+      const context = createContext({
+        totalLocChanged: 5,
+        files: ['infra/config.yaml'],
+        labels: ['hotfix'],
+        author: 'developer',
+        approvals: new Set(),
+      });
+
+      const allEvaluations = evaluateRules(
+        [highPriorityRule, anotherHighPriorityRule, mediumPriorityRule, defaultPriorityRule],
+        context
+      );
+      const filtered = filterByPriority(allEvaluations);
+      const matched = filtered.filter(e => e.matched);
+
+      expect(matched).toHaveLength(2);
+      expect(matched.map(r => r.rule.name)).toContain('Emergency hotfix');
+      expect(matched.map(r => r.rule.name)).toContain('Critical infrastructure');
+      expect(matched.every(r => r.rule.priority === 10)).toBe(true);
+    });
+
+    it('should use default priority of 100 when priority is not specified', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['src/app.ts'],
+        labels: [],
+        author: 'developer',
+        approvals: new Set(),
+      });
+
+      const allEvaluations = evaluateRules([defaultPriorityRule], context);
+      const filtered = filterByPriority(allEvaluations);
+      const matched = filtered.filter(e => e.matched);
+
+      expect(matched).toHaveLength(1);
+      expect(matched[0].rule.name).toBe('Default policy');
+    });
+
+    it('should enforce all rules when all have same implicit priority', () => {
+      const rule1: Rule = {
+        name: 'Rule 1',
+        if: { paths: ['src/**'] },
+        require: { approvals: 1 },
+      };
+
+      const rule2: Rule = {
+        name: 'Rule 2',
+        if: { maxLocChanged: 100 },
+        require: { approvals: 2 },
+      };
+
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['src/app.ts'],
+        labels: [],
+        author: 'developer',
+        approvals: new Set(),
+      });
+
+      const allEvaluations = evaluateRules([rule1, rule2], context);
+      const filtered = filterByPriority(allEvaluations);
+      const matched = filtered.filter(e => e.matched);
+
+      // Both should match since they have the same priority (100)
+      expect(matched).toHaveLength(2);
+      expect(matched.map(r => r.rule.name)).toContain('Rule 1');
+      expect(matched.map(r => r.rule.name)).toContain('Rule 2');
+    });
+
+    it('should filter out lower priority matched rules', () => {
+      const context = createContext({
+        totalLocChanged: 5,
+        files: ['src/app.ts'],
+        labels: ['hotfix'],
+        author: 'developer',
+        approvals: new Set(),
+      });
+
+      // All three rules would match the context
+      const allEvaluations = evaluateRules([highPriorityRule, mediumPriorityRule, defaultPriorityRule], context);
+      const filtered = filterByPriority(allEvaluations);
+      const matched = filtered.filter(e => e.matched);
+
+      // Only the highest priority (10) should be enforced
+      expect(matched).toHaveLength(1);
+      expect(matched[0].rule.priority).toBe(10);
+      
+      // Medium and default priority rules should not be in matched
+      expect(matched.map(r => r.rule.name)).not.toContain('Small changes');
+      expect(matched.map(r => r.rule.name)).not.toContain('Default policy');
+    });
+
+    it('should include non-matched rules in filtered results for reporting', () => {
+      const context = createContext({
+        totalLocChanged: 5,
+        files: ['src/app.ts'],
+        labels: [], // No hotfix label, so high priority rule won't match
+        author: 'developer',
+        approvals: new Set(),
+      });
+
+      const allEvaluations = evaluateRules([highPriorityRule, mediumPriorityRule, defaultPriorityRule], context);
+      const filtered = filterByPriority(allEvaluations);
+
+      // Should have matched (medium priority) and non-matched rules
+      expect(filtered.length).toBeGreaterThan(1);
+      
+      const matched = filtered.filter(e => e.matched);
+      const notMatched = filtered.filter(e => !e.matched);
+      
+      expect(matched).toHaveLength(1);
+      expect(matched[0].rule.name).toBe('Small changes');
+      expect(notMatched.length).toBeGreaterThan(0);
     });
   });
 });

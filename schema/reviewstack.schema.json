@@ -28,6 +28,12 @@
           "type": "string",
           "description": "Human-readable description of what this rule does"
         },
+        "priority": {
+          "type": "integer",
+          "description": "Priority of this rule (lower number = higher priority). Default is 100. When multiple rules match, only rules with the highest priority (lowest number) are enforced.",
+          "minimum": 0,
+          "default": 100
+        },
         "if": {
           "$ref": "#/definitions/ruleConditions",
           "description": "Conditions that must be met for this rule to match. If omitted, this rule becomes a default/fallback rule that matches when no other rules match."

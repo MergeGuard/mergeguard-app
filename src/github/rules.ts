@@ -38,6 +38,33 @@ export function evaluateRules(
   return conditionalEvaluations;
 }
 
+/**
+ * Filters evaluations to only include those with the highest priority (lowest number).
+ * If all rules have the same priority, returns all matched rules.
+ */
+export function filterByPriority(evaluations: RuleEvaluation[]): RuleEvaluation[] {
+  const matchedEvaluations = evaluations.filter(e => e.matched);
+  
+  if (matchedEvaluations.length === 0) {
+    return evaluations;
+  }
+  
+  // Find the highest priority (lowest number)
+  const highestPriority = Math.min(
+    ...matchedEvaluations.map(e => e.rule.priority ?? 100)
+  );
+  
+  // Filter matched rules to only those with the highest priority
+  const priorityFilteredMatched = matchedEvaluations.filter(
+    e => (e.rule.priority ?? 100) === highestPriority
+  );
+  
+  // Include all non-matched evaluations for reporting
+  const nonMatched = evaluations.filter(e => !e.matched);
+  
+  return [...priorityFilteredMatched, ...nonMatched];
+}
+
 function evaluateRule(rule: Rule, pr: PullRequestContext): RuleEvaluation {
   const matchReasons: string[] = [];
 

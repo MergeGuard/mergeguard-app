@@ -32,6 +32,7 @@ export interface RuleActions {
 export interface Rule {
   name: string;
   description?: string;
+  priority?: number;
   if?: RuleConditions;
   require?: RuleRequirements;
   action?: RuleActions;

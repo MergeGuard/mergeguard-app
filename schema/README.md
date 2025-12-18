@@ -26,6 +26,17 @@ yarn build
 
 ## Schema Overview
 
+### Rule Properties
+
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| `name` | string | Yes | Unique name for this rule |
+| `description` | string | No | Human-readable description |
+| `priority` | integer ≥0 | No | Rule priority (lower = higher, default: 100) |
+| `if` | object | No | Conditions that must be met |
+| `require` | object | No | Requirements that must be satisfied |
+| `action` | object | No | Actions to take when matched |
+
 ### Root Structure
 
 ```yaml

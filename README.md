@@ -67,6 +67,7 @@ ReviewStack will now automatically evaluate your pull requests and apply the con
 rules:
   - name: "Rule name"           # Required
     description: "Description"  # Optional
+    priority: 10                # Optional: Lower number = higher priority (default: 100)
     if: { ... }                 # Optional: Conditions
     require: { ... }            # Optional: Requirements
     action: { ... }             # Optional: Actions

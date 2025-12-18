@@ -37,7 +37,34 @@ Each rule has four main sections:
 ```yaml
 - name: "Rule name"          # Required: Unique identifier
   description: "Description" # Optional: Human-readable description
+  priority: 10               # Optional: Rule priority (lower = higher, default: 100)
 ```
+
+**Priority System:**
+
+When multiple rules match a PR, priority determines which rules are enforced:
+
+- **Lower number = higher priority** (0 is highest, 100 is default)
+- **Only rules with the highest priority are enforced**
+- **Multiple rules with the same priority are all enforced**
+
+Example:
+```yaml
+rules:
+  - name: "Emergency hotfix"
+    priority: 10              # High priority - overrides other rules
+    if:
+      labels: ["hotfix"]
+    require:
+      approvals: 1
+
+  - name: "Default policy"
+    # priority: 100 (default)
+    require:
+      approvals: 2
+```
+
+If a PR has the "hotfix" label, only the emergency rule (priority 10) is enforced, not the default.
 
 ### 2. Conditions (`if`)
 
