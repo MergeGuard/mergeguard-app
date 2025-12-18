@@ -305,10 +305,6 @@ export class PullRequestService {
       section += `- **Required Teams:** ${rule.require.teams.map((t: string) => `@${t}`).join(', ')}\n`;
     }
 
-    // Owner requirements (if any)
-    if (rule.require?.fromOwners) {
-      section += `- **Code Owners:** Approval from code owners required\n`;
-    }
 
     // Unmet reasons
     if (unmetReasons.length > 0) {

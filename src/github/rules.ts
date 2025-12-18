@@ -183,9 +183,5 @@ function buildUnmetReasons(requirements: RuleRequirements | undefined, pr: PullR
     );
   }
 
-  if (requirements.fromOwners) {
-    unmet.push('Owner approvals required. CODEOWNERS resolution is not yet automated in this preview.');
-  }
-
   return unmet;
 }

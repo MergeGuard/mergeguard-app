@@ -111,10 +111,6 @@
           "description": "Number of approvals required",
           "minimum": 0
         },
-        "fromOwners": {
-          "type": "boolean",
-          "description": "Whether approvals must come from code owners"
-        },
         "teams": {
           "type": "array",
           "description": "GitHub teams that must approve",

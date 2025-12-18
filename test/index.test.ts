@@ -137,7 +137,6 @@ rules:
         - "secrets/**"
     require:
       approvals: 1
-      fromOwners: true
 `;
 
     it('matches small changes and requires 1 approval', async () => {
@@ -214,7 +213,7 @@ rules:
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
           expect(body.name).toBe('ReviewStack');
-          expect(body.conclusion).toBe('action_required'); // Still action_required due to fromOwners
+          expect(body.conclusion).toBe('success');
           return true;
         })
         .reply(201, { id: 1 });

@@ -88,7 +88,6 @@ rules:
 | Property | Type | Description |
 |----------|------|-------------|
 | `approvals` | number | Number of required approvals |
-| `fromOwners` | boolean | Require approvals from CODEOWNERS |
 | `teams` | string[] | Required team approvals |
 | `users` | string[] | Required user approvals |
 

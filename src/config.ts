@@ -15,7 +15,6 @@ export interface RuleConditions {
 
 export interface RuleRequirements {
   approvals?: number;
-  fromOwners?: boolean;
   teams?: string[];
   users?: string[];
 }

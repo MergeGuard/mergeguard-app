@@ -84,7 +84,6 @@ reviewStack:
           - "secrets/**"
       require:
         approvals: 1
-        fromOwners: true
 
     - name: "Infrastructure and critical workflows"
       description: "Critical areas always need 2 approvals, including platform."

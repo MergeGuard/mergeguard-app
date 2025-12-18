@@ -63,7 +63,6 @@ Define what's needed for the PR to pass this rule.
 ```yaml
 require:
   approvals: 2
-  fromOwners: true
   teams:
     - "platform-team"
   users:
@@ -217,21 +216,6 @@ require:
 - Different requirements by change size
 - Scaling review process
 
-### `fromOwners`
-
-Whether approvals must come from CODEOWNERS.
-
-```yaml
-require:
-  approvals: 1
-  fromOwners: true  # Must be from CODEOWNERS file
-```
-
-**Use cases:**
-- Enforce code ownership
-- Ensure domain expertise
-- Maintain accountability
-
 ### `teams`
 
 GitHub teams that must approve (requires GitHub team permissions).
@@ -335,14 +319,12 @@ rules:
       maxLocChanged: 50
     require:
       approvals: 1
-      fromOwners: true
 
   - name: "Large changes"
     if:
       maxLocChanged: 500
     require:
       approvals: 2
-      fromOwners: true
 ```
 
 ### Example 2: Infrastructure Protection
@@ -407,7 +389,6 @@ rules:
       semverLevel: "major"
     require:
       approvals: 1
-      fromOwners: true
 ```
 
 ### Example 4: Documentation Fast-Track
@@ -457,7 +438,6 @@ rules:
   - name: "Default policy"
     require:
       approvals: 1
-      fromOwners: true
 ```
 
 ### 2. Use Descriptive Names

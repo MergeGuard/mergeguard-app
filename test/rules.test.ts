@@ -27,7 +27,6 @@ describe('evaluateRules', () => {
       },
       require: {
         approvals: 1,
-        fromOwners: true,
       },
     };
 
@@ -119,7 +118,6 @@ describe('evaluateRules', () => {
       const [result] = evaluateRules([smallChangeRule], context);
 
       expect(result.matched).toBe(true);
-      // Note: fromOwners check is not fully implemented, so we only check approval count
       expect(result.approvalsRequired).toBe(1);
       expect(result.approvalsReceived).toBe(1);
     });

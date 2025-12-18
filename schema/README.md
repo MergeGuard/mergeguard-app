@@ -53,7 +53,6 @@ rules:
 | Property | Type | Description |
 |----------|------|-------------|
 | `approvals` | integer (≥0) | Number of approvals required |
-| `fromOwners` | boolean | Whether approvals must come from code owners |
 | `teams` | string[] | GitHub teams that must approve |
 | `users` | string[] | GitHub users that must approve |
 
