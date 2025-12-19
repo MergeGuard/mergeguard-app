@@ -132,6 +132,14 @@
             "type": "string"
           },
           "minItems": 1
+        },
+        "checks": {
+          "type": "array",
+          "description": "GitHub check runs that must pass before this rule is satisfied. Only checks specified here are required when this rule matches, enabling context-aware conditional checks.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
         }
       },
       "additionalProperties": false

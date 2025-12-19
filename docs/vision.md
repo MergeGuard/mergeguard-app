@@ -55,15 +55,17 @@ Instead of adding more workflows or exceptions, ReviewStack centralizes decision
 - Re-evaluates checks on PR updates, new commits, or manual triggers.
 
 ### 4. **Dependabot Auto-Approval** 
-- Optionally approve or auto-merge patch-level updates from Dependabot. ✅
-- Fully configurable by update type, scope, or content. ✅
+- Optionally approve or auto-merge patch-level updates from Dependabot.
+- Fully configurable by update type, scope, or content.
 
-### 5. Conditional Checks (Context-Aware Required Checks)
-- Allows required status checks to be conditionally evaluated based on PR context (Supports GitHub-style path filtering logic without forcing workflows to run unnecessarily)
+### 5. **Conditional Checks (Context-Aware Required Checks)** 
+- Allows required status checks to be conditionally evaluated based on PR context.
+- Only specified checks are required when a rule matches, enabling cost reduction as it allows you to add GitHub-style path filtering logic to your workflows.
 
 This enables rules such as:
 - A check is required only if specific paths are modified.
-- A check is required only if a given label is present.
+- A check is required only if a given label is present. 
+- Skip expensive tests for documentation-only changes.
 
 This reduces CI cost and noise by avoiding redundant workflow executions.
 
@@ -105,12 +107,43 @@ reviewStack:
         approvals: 2
         teams:
           - "platform-team"
+        checks:
+          - "terraform-validate"
+          - "terraform-plan"
+          - "security-scan"
+
+    - name: "Backend changes need comprehensive testing"
+      description: "Backend changes require full test suite including E2E tests."
+      if:
+        paths:
+          - "src/backend/**"
+          - "src/api/**"
+      require:
+        approvals: 2
+        checks:
+          - "unit-tests"
+          - "integration-tests"
+          - "e2e-tests"
+
+    - name: "Documentation changes - no tests needed"
+      description: "Docs only need approval, no CI checks required."
+      if:
+        paths:
+          - "docs/**"
+        excludePaths:
+          - "src/**"
+      require:
+        approvals: 1
+        # No checks required - saves CI costs!
 
     - name: "Dependabot patch updates"
       description: "Patch-level dependency updates can be auto-approved and auto-merged."
       if:
         author: "dependabot[bot]"
         semverLevel: ["patch", "minor"]   # single value or array
+      require:
+        checks:
+          - "security-scan"  # Still require security scan
       action:
         autoApprove: true
         autoMerge: true

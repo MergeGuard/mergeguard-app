@@ -17,6 +17,7 @@ export interface RuleRequirements {
   approvals?: number;
   teams?: string[];
   users?: string[];
+  checks?: string[];
 }
 
 export interface AutoMergeConfig {

@@ -1,6 +1,7 @@
 import { minimatch } from 'minimatch';
 import { Rule, RuleConditions, RuleRequirements } from '../config';
 import { PullRequestContext } from './context';
+import { CheckStatus } from '../shared/types';
 
 // Re-export for backwards compatibility with tests
 export type PullRequestEvaluationContext = PullRequestContext;
@@ -14,23 +15,33 @@ export interface RuleEvaluation {
   approvalsReceived: number;
 }
 
+export interface CheckStatusSummary {
+  checks: Array<{
+    name: string;
+    status: string;
+    conclusion?: string;
+    passing: boolean;
+  }>;
+}
+
 export function evaluateRules(
   rules: Rule[],
   pr: PullRequestContext,
+  checkStatus?: CheckStatusSummary,
 ): RuleEvaluation[] {
   // Separate conditional rules from default rule (rule without 'if')
   const conditionalRules = rules.filter(rule => rule.if !== undefined);
   const defaultRule = rules.find(rule => rule.if === undefined);
   
   // Evaluate all conditional rules
-  const conditionalEvaluations = conditionalRules.map((rule) => evaluateRule(rule, pr));
+  const conditionalEvaluations = conditionalRules.map((rule) => evaluateRule(rule, pr, checkStatus));
   
   // Check if any conditional rule matched
   const hasMatch = conditionalEvaluations.some(evaluation => evaluation.matched);
   
   // If no conditional rule matched and we have a default rule, evaluate it
   if (!hasMatch && defaultRule) {
-    const defaultEvaluation = evaluateRule(defaultRule, pr);
+    const defaultEvaluation = evaluateRule(defaultRule, pr, checkStatus);
     // Force default rule to match (since it has no conditions)
     return [...conditionalEvaluations, { ...defaultEvaluation, matched: true }];
   }
@@ -65,7 +76,7 @@ export function filterByPriority(evaluations: RuleEvaluation[]): RuleEvaluation[
   return [...priorityFilteredMatched, ...nonMatched];
 }
 
-function evaluateRule(rule: Rule, pr: PullRequestContext): RuleEvaluation {
+function evaluateRule(rule: Rule, pr: PullRequestContext, checkStatus?: CheckStatusSummary): RuleEvaluation {
   const matchReasons: string[] = [];
 
   if (!matchesConditions(rule.if, pr, matchReasons)) {
@@ -79,7 +90,7 @@ function evaluateRule(rule: Rule, pr: PullRequestContext): RuleEvaluation {
     };
   }
 
-  const unmetReasons = buildUnmetReasons(rule.require, pr);
+  const unmetReasons = buildUnmetReasons(rule.require, pr, checkStatus);
   const approvalsRequired = rule.require?.approvals ?? 0;
 
   return {
@@ -184,7 +195,7 @@ function matchPaths(
   return { includeMatched, excludeMatched };
 }
 
-function buildUnmetReasons(requirements: RuleRequirements | undefined, pr: PullRequestContext): string[] {
+function buildUnmetReasons(requirements: RuleRequirements | undefined, pr: PullRequestContext, checkStatus?: CheckStatusSummary): string[] {
   if (!requirements) return [];
 
   const unmet: string[] = [];
@@ -214,6 +225,34 @@ function buildUnmetReasons(requirements: RuleRequirements | undefined, pr: PullR
     }
     if (missingTeams.length > 0) {
       unmet.push(`Awaiting approvals from teams: ${missingTeams.join(', ')}.`);
+    }
+  }
+
+  // Check required checks
+  if (requirements.checks?.length && checkStatus) {
+    const failedChecks: string[] = [];
+    const pendingChecks: string[] = [];
+    const missingChecks: string[] = [];
+    
+    for (const requiredCheck of requirements.checks) {
+      const check = checkStatus.checks.find(c => c.name === requiredCheck);
+      if (!check) {
+        missingChecks.push(requiredCheck);
+      } else if (check.status !== 'completed') {
+        pendingChecks.push(requiredCheck);
+      } else if (!check.passing) {
+        failedChecks.push(requiredCheck);
+      }
+    }
+    
+    if (missingChecks.length > 0) {
+      unmet.push(`Missing required checks: ${missingChecks.join(', ')}.`);
+    }
+    if (pendingChecks.length > 0) {
+      unmet.push(`Pending required checks: ${pendingChecks.join(', ')}.`);
+    }
+    if (failedChecks.length > 0) {
+      unmet.push(`Failed required checks: ${failedChecks.join(', ')}.`);
     }
   }
 

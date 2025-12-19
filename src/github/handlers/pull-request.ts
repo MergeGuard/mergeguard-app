@@ -35,7 +35,10 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
   const prContext = await buildPullRequestContext(context, pr, requiredTeams);
   logEvaluationContext(context, prIdentifier, prContext);
 
-  const allEvaluations = evaluateRules(config.rules, prContext);
+  // Get check status before evaluating rules to support required checks
+  const checkStatus = await getCheckStatus(context, pr.head.sha);
+
+  const allEvaluations = evaluateRules(config.rules, prContext, checkStatus);
   const evaluations = filterByPriority(allEvaluations);
   const matchedRules = evaluations.filter((e) => e.matched);
   const unmetRules = matchedRules.filter((e) => e.unmetReasons.length > 0);
@@ -58,7 +61,6 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
   const repo = context.payload.repository.name;
   const pull_number = pr.number;
   
-  const checkStatus = await getCheckStatus(context, pr.head.sha);
   await prService.updateMergeReadinessComment(
     owner,
     repo,

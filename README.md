@@ -17,6 +17,11 @@ A GitHub App for configurable pull request review automation. Enforce dynamic re
 - PR labels and author
 - Dependency update types (semver levels)
 
+✅ **Context-Aware Conditional Checks** - Reduce CI costs by requiring checks only when needed:
+- Run expensive E2E tests only for backend changes
+- Skip tests for documentation-only PRs
+- Conditionally enforce security scans based on file paths
+
 ✅ **Auto-Approval** - Automatically approve PRs that match your criteria (e.g., small changes, Dependabot patches)
 
 ✅ **GitHub Checks Integration** - Block merges until all conditions are met with native GitHub status checks
@@ -91,6 +96,7 @@ rules:
 | `approvals` | number | Number of required approvals |
 | `teams` | string[] | Teams that must approve (at least one member from each team) |
 | `users` | string[] | Users that must approve (all listed users must approve) |
+| `checks` | string[] | GitHub check runs that must pass (enables context-aware conditional checks) |
 
 ### Actions (`action`)
 
@@ -136,10 +142,39 @@ rules:
   if:
     author: "dependabot[bot]"
     semverLevel: ["patch", "minor"]
+  require:
+    checks:
+      - "security-scan"  # Still require security scan
   action:
     autoApprove: true
     autoMerge: true
     mergeMethod: "squash"
+```
+
+### Context-Aware Conditional Checks
+
+Only require expensive tests when needed to reduce CI costs:
+
+```yaml
+- name: "Backend changes need E2E tests"
+  if:
+    paths:
+      - "src/backend/**"
+      - "src/api/**"
+  require:
+    approvals: 1
+    checks:
+      - "unit-tests"
+      - "integration-tests"
+      - "e2e-tests"  # Expensive - only run for backend changes
+
+- name: "Documentation changes"
+  if:
+    paths: ["docs/**"]
+    excludePaths: ["src/**"]
+  require:
+    approvals: 1
+    # No checks required for docs - saves CI resources!
 ```
 
 ## Documentation

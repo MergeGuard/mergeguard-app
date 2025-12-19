@@ -892,4 +892,233 @@ describe('evaluateRules', () => {
       expect(notMatched.length).toBeGreaterThan(0);
     });
   });
-});
+
+  describe('Required checks', () => {
+    const checkRequirementsRule: Rule = {
+      name: 'Frontend changes need tests',
+      if: {
+        paths: ['src/frontend/**'],
+      },
+      require: {
+        approvals: 1,
+        checks: ['unit-tests', 'integration-tests'],
+      },
+    };
+
+    it('should require checks when rule matches', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['src/frontend/app.ts'],
+        labels: [],
+        author: 'developer',
+        approvals: new Set(['reviewer1']),
+      });
+
+      const checkStatus = {
+        checks: [
+          { name: 'unit-tests', status: 'completed', conclusion: 'success', passing: true },
+          { name: 'integration-tests', status: 'completed', conclusion: 'success', passing: true },
+          { name: 'other-check', status: 'completed', conclusion: 'success', passing: true },
+        ],
+      };
+
+      const [result] = evaluateRules([checkRequirementsRule], context, checkStatus);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toHaveLength(0);
+    });
+
+    it('should report missing checks', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['src/frontend/app.ts'],
+        labels: [],
+        author: 'developer',
+        approvals: new Set(['reviewer1']),
+      });
+
+      const checkStatus = {
+        checks: [
+          { name: 'unit-tests', status: 'completed', conclusion: 'success', passing: true },
+          // integration-tests is missing
+        ],
+      };
+
+      const [result] = evaluateRules([checkRequirementsRule], context, checkStatus);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toContainEqual(
+        expect.stringContaining('Missing required checks: integration-tests')
+      );
+    });
+
+    it('should report pending checks', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['src/frontend/app.ts'],
+        labels: [],
+        author: 'developer',
+        approvals: new Set(['reviewer1']),
+      });
+
+      const checkStatus = {
+        checks: [
+          { name: 'unit-tests', status: 'completed', conclusion: 'success', passing: true },
+          { name: 'integration-tests', status: 'in_progress', conclusion: undefined, passing: false },
+        ],
+      };
+
+      const [result] = evaluateRules([checkRequirementsRule], context, checkStatus);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toContainEqual(
+        expect.stringContaining('Pending required checks: integration-tests')
+      );
+    });
+
+    it('should report failed checks', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['src/frontend/app.ts'],
+        labels: [],
+        author: 'developer',
+        approvals: new Set(['reviewer1']),
+      });
+
+      const checkStatus = {
+        checks: [
+          { name: 'unit-tests', status: 'completed', conclusion: 'success', passing: true },
+          { name: 'integration-tests', status: 'completed', conclusion: 'failure', passing: false },
+        ],
+      };
+
+      const [result] = evaluateRules([checkRequirementsRule], context, checkStatus);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toContainEqual(
+        expect.stringContaining('Failed required checks: integration-tests')
+      );
+    });
+
+    it('should not require checks when rule does not match', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['src/backend/api.ts'], // Different path
+        labels: [],
+        author: 'developer',
+        approvals: new Set(['reviewer1']),
+      });
+
+      const checkStatus = {
+        checks: [
+          // No checks at all
+        ],
+      };
+
+      const [result] = evaluateRules([checkRequirementsRule], context, checkStatus);
+
+      expect(result.matched).toBe(false);
+      expect(result.unmetReasons).toHaveLength(0);
+    });
+
+    it('should work without checkStatus parameter (backward compatibility)', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['src/frontend/app.ts'],
+        labels: [],
+        author: 'developer',
+        approvals: new Set(['reviewer1']),
+      });
+
+      // Call without checkStatus parameter
+      const [result] = evaluateRules([checkRequirementsRule], context);
+
+      expect(result.matched).toBe(true);
+      // Should not report check requirements if checkStatus is not provided
+      expect(result.unmetReasons.some(r => r.includes('checks'))).toBe(false);
+    });
+
+    it('should handle multiple check issues', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['src/frontend/app.ts'],
+        labels: [],
+        author: 'developer',
+        approvals: new Set(['reviewer1']),
+      });
+
+      const multiCheckRule: Rule = {
+        name: 'Multiple checks required',
+        if: {
+          paths: ['src/frontend/**'],
+        },
+        require: {
+          approvals: 1,
+          checks: ['check-1', 'check-2', 'check-3', 'check-4'],
+        },
+      };
+
+      const checkStatus = {
+        checks: [
+          { name: 'check-1', status: 'completed', conclusion: 'success', passing: true },
+          { name: 'check-2', status: 'in_progress', conclusion: undefined, passing: false },
+          { name: 'check-4', status: 'completed', conclusion: 'failure', passing: false },
+          // check-3 is missing
+        ],
+      };
+
+      const [result] = evaluateRules([multiCheckRule], context, checkStatus);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toContainEqual(
+        expect.stringContaining('Missing required checks: check-3')
+      );
+      expect(result.unmetReasons).toContainEqual(
+        expect.stringContaining('Pending required checks: check-2')
+      );
+      expect(result.unmetReasons).toContainEqual(
+        expect.stringContaining('Failed required checks: check-4')
+      );
+    });
+
+    it('should enable context-aware conditional checks', () => {
+      const rules: Rule[] = [
+        {
+          name: 'Backend changes need backend tests',
+          if: {
+            paths: ['src/backend/**'],
+          },
+          require: {
+            checks: ['backend-tests'],
+          },
+        },
+        {
+          name: 'Frontend changes need frontend tests',
+          if: {
+            paths: ['src/frontend/**'],
+          },
+          require: {
+            checks: ['frontend-tests'],
+          },
+        },
+      ];
+
+      // Backend PR should only require backend tests
+      const backendContext = createContext({
+        files: ['src/backend/api.ts'],
+      });
+
+      const checkStatus = {
+        checks: [
+          { name: 'backend-tests', status: 'completed', conclusion: 'success', passing: true },
+          // frontend-tests not required or present
+        ],
+      };
+
+      const results = evaluateRules(rules, backendContext, checkStatus);
+      const backendRule = results.find(r => r.rule.name === 'Backend changes need backend tests');
+
+      expect(backendRule?.matched).toBe(true);
+      expect(backendRule?.unmetReasons).toHaveLength(0);
+    });
+  });});

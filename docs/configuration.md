@@ -284,6 +284,64 @@ require:
 - Expert domain approval
 - Release gate keeper
 
+### `checks`
+
+GitHub check runs that must pass before this rule is satisfied. This enables **context-aware conditional checks**.
+
+```yaml
+require:
+  checks:
+    - "unit-tests"
+    - "integration-tests"
+    - "security-scan"
+```
+
+**Behavior:**
+- Only the specified checks are required when this rule matches
+- Other checks are ignored (not required for this rule)
+- Checks must have status `completed` with conclusion `success`, `neutral`, or `skipped`
+- Reports if checks are: missing, pending, or failed
+
+**Context-Aware Conditional Checks:**
+
+This is ReviewStack's solution to expensive CI costs. Instead of running all checks for every PR, you can:
+- Only require expensive E2E tests when backend changes are made
+- Skip frontend tests when only docs are changed
+- Conditionally enforce security scans based on file paths
+
+```yaml
+# Example: Only require expensive E2E tests for backend changes
+- name: "Backend changes need E2E tests"
+  if:
+    paths:
+      - "src/backend/**"
+      - "src/api/**"
+  require:
+    approvals: 1
+    checks:
+      - "e2e-tests"  # Only required for backend PRs
+
+# Example: Docs don't need any CI checks
+- name: "Documentation changes"
+  if:
+    paths: ["docs/**"]
+    excludePaths: ["src/**"]
+  require:
+    approvals: 1
+    # No checks required!
+```
+
+**Use cases:**
+- Reduce CI costs by running expensive tests only when needed
+- Enforce security scans only for infrastructure changes
+- Skip tests for documentation-only changes
+- Require different test suites for different parts of the codebase
+
+**Use cases:**
+- Senior review requirement
+- Expert domain approval
+- Release gate keeper
+
 ## Actions Reference
 
 ### `autoApprove`
@@ -379,6 +437,10 @@ rules:
       approvals: 2
       teams:
         - "platform-team"
+      checks:
+        - "terraform-validate"
+        - "terraform-plan"
+        - "security-scan"
 
   - name: "Secrets and config"
     if:
@@ -390,6 +452,61 @@ rules:
       users:
         - "security-lead"
         - "platform-lead"
+      checks:
+        - "secret-scan"
+```
+
+### Example 3: Context-Aware Conditional Checks
+
+Reduce CI costs by only running expensive tests when needed:
+
+```yaml
+rules:
+  - name: "Frontend changes"
+    if:
+      paths:
+        - "src/frontend/**"
+        - "src/ui/**"
+    require:
+      approvals: 1
+      checks:
+        - "frontend-unit-tests"
+        - "frontend-e2e-tests"
+
+  - name: "Backend changes"
+    if:
+      paths:
+        - "src/backend/**"
+        - "src/api/**"
+    require:
+      approvals: 2
+      checks:
+        - "backend-unit-tests"
+        - "backend-integration-tests"
+        - "api-contract-tests"
+
+  - name: "Documentation only"
+    if:
+      paths:
+        - "docs/**"
+        - "*.md"
+      excludePaths:
+        - "src/**"
+    require:
+      approvals: 1
+      # No checks required for docs!
+
+  - name: "Database migrations"
+    if:
+      paths:
+        - "migrations/**"
+    require:
+      approvals: 2
+      teams:
+        - "database-team"
+      checks:
+        - "migration-validation"
+        - "rollback-test"
 ```
 
 ### Example 3: Dependabot Automation Strategy

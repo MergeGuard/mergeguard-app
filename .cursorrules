@@ -6,6 +6,13 @@ Before making ANY code changes, you MUST:
 2. Follow the architectural rules strictly
 3. Verify file placement matches the structure
 
+## CRITICAL: Package Manager
+**ALWAYS use `yarn`, NEVER use `npm`**
+- ✅ `yarn build`
+- ✅ `yarn test`
+- ❌ `npm run build`
+- ❌ `npm test`
+
 ## File Placement Rules
 
 ### GitHub Code

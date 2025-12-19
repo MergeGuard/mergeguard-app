@@ -22,12 +22,29 @@ rules:
       teams:
         - "platform-team"
 
+  - name: "Backend changes need full test suite"
+    description: "Backend changes require comprehensive testing including E2E tests."
+    if:
+      paths:
+        - "src/backend/**"
+        - "src/api/**"
+        - "src/services/**"
+    require:
+      approvals: 2
+      checks:
+        - "unit-tests"
+        - "integration-tests"
+        - "e2e-tests"
+
   - name: "Dependabot patch updates"
     description: "Patch-level dependency updates can be auto-approved and auto-merged."
     if:
       author: "dependabot[bot]"
       semverLevel: "patch" # Single value: patch, minor, or major (allows that level or lower)
                            # Array value: ["patch", "minor"] (allows only specified levels or lower)
+    require:
+      checks:
+        - "security-scan"  # Still require security scan even for auto-merge
     action:
       autoApprove: true
       autoMerge:
