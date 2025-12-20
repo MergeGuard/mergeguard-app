@@ -49,7 +49,16 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
   const hasUnmergedDependency = prContext.stackedPRDependency && !prContext.stackedPRDependency.merged;
 
   const conclusion: CheckConclusion = (unmetRules.length > 0 || hasUnmergedDependency) ? 'action_required' : 'success';
-  const title = conclusion === 'success' ? 'ReviewStack: approvals satisfied' : 'ReviewStack: approvals pending';
+  
+  // Create specific title based on blocking reason
+  let title: string;
+  if (conclusion === 'success') {
+    title = 'ReviewStack: approvals satisfied';
+  } else if (hasUnmergedDependency) {
+    title = `ReviewStack: waiting for #${prContext.stackedPRDependency!.number} to merge`;
+  } else {
+    title = 'ReviewStack: approvals pending';
+  }
   const summaryLines = buildSummaryLines(evaluations, prContext);
 
   await createCheckRun(context, pr.head.sha, conclusion, title, summaryLines);

@@ -22,6 +22,11 @@ A GitHub App for configurable pull request review automation. Enforce dynamic re
 - Skip tests for documentation-only PRs
 - Conditionally enforce security scans based on file paths
 
+✅ **Pull Request Dependencies** - Enforce merge order for dependent PRs:
+- Use `Depends on #123` syntax in PR description (dpulls-style)
+- Automatic detection via base branch (stacked PRs)
+- Clear status checks showing which PR is blocking merge
+
 ✅ **Auto-Approval** - Automatically approve PRs that match your criteria (e.g., small changes, Dependabot patches)
 
 ✅ **GitHub Checks Integration** - Block merges until all conditions are met with native GitHub status checks
@@ -175,6 +180,23 @@ Only require expensive tests when needed to reduce CI costs:
   require:
     approvals: 1
     # No checks required for docs - saves CI resources!
+```
+
+### Pull Request Dependencies
+
+Block PRs from merging until their dependencies are merged first:
+
+```yaml
+# In your PR description, use:
+# "Depends on #123" or "Blocked by #456" or "Requires #789"
+
+# ReviewStack will:
+# - Detect the dependency automatically
+# - Block merge with: "ReviewStack: waiting for #123 to merge"
+# - Show dependency status in PR comments
+# - Allow merge once dependency is merged
+
+# Also works with stacked PRs (base branch detection)
 ```
 
 ## Documentation

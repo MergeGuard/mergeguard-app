@@ -64,12 +64,13 @@ This reduces CI cost and noise by avoiding redundant workflow executions.
 
 ### 5. **Pull Request Dependency Management**
 
-- Automatically detects when a PR is stacked on top of another (via base branch).
-- Enforces merge order by preventing child PRs from merging before parents.
-- Adds status checks and comments like: `ReviewStack: waiting for #123 to merge`.
-- Adds a visualization of stack depth (e.g., "Stack position: 2 of 4").
-- Re-evaluates child PRs when parents are merged.
-- Compatible with `Depends on #PR` syntax (dpulls) or base-branch inference.
+- Automatically detects PR dependencies using two methods:
+  - Explicit syntax in PR description: `Depends on #123`, `Blocked by #456`, `Requires #789`
+  - Base-branch detection for stacked PRs (when base branch matches another PR's head branch)
+- Enforces merge order by preventing child PRs from merging before parent PRs
+- Shows clear status checks: `ReviewStack: waiting for #123 to merge`
+- Displays dependency status in PR comments with merge blocking warnings
+- Prefers explicit PR body syntax over base-branch inference for clarity
 
 
 ### 6. **Configuration & Workflow Examples**

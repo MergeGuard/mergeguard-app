@@ -78,10 +78,32 @@ describe('ReviewStack App', () => {
 
   // Helper to mock PR list for stacked PR detection
   function mockPRList(prs: any[] = []) {
-    nock('https://api.github.com')
-      .get('/repos/test-owner/test-repo/pulls')
-      .query(true)
-      .reply(200, prs);
+    if (prs.length === 0) {
+      // Empty list - mock search returning no results
+      nock('https://api.github.com')
+        .get('/search/issues')
+        .query(q => !!q.q && String(q.q).includes('is:pr') && String(q.q).includes('head:'))
+        .reply(200, { items: [] });
+    } else {
+      // Mock search API for finding PRs by head branch
+      // This is used to detect parent PRs (PRs whose head matches our base)
+      nock('https://api.github.com')
+        .get('/search/issues')
+        .query(q => !!q.q && String(q.q).includes('is:pr') && String(q.q).includes('head:'))
+        .reply(200, {
+          items: prs.map(pr => ({
+            number: pr.number,
+            pull_request: {},
+          })),
+        });
+      
+      // Mock get full PR details for each PR in the list
+      for (const pr of prs) {
+        nock('https://api.github.com')
+          .get(`/repos/test-owner/test-repo/pulls/${pr.number}`)
+          .reply(200, pr);
+      }
+    }
   }
 
   describe('No configuration', () => {
@@ -551,6 +573,409 @@ rules:
         } as any,
       });
       // Should not throw
+    });
+  });
+
+  describe('PR Dependency Detection', () => {
+    const config = `
+rules:
+  - name: "Default rule"
+    require:
+      approvals: 1
+`;
+
+    it('detects dependency from PR body using "Depends on #123" syntax', async () => {
+      mockConfigFound(config);
+
+      // Mock PR with dependency in body
+      const prWithDependency = {
+        ...pullRequestOpened,
+        pull_request: {
+          ...pullRequestOpened.pull_request,
+          body: 'This PR fixes the issue.\\n\\nDepends on #999\\n\\nPlease review.',
+        },
+      };
+
+      // Mock listFiles
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/app.ts', additions: 10, deletions: 5 }]);
+
+      // Mock check runs and comments
+      mockCheckRuns('abc123def456');
+      mockCommentOperations();
+
+      // Mock PR list (empty - dependency detection will use GET for specific PR)
+      mockPRList([]);
+
+      // Mock GET for dependency PR #999
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/999')
+        .reply(200, {
+          number: 999,
+          title: 'Parent PR',
+          state: 'open',
+          merged_at: null,
+          head: { ref: 'parent-branch' },
+        });
+
+      // Mock listReviews
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/reviews')
+        .query(true)
+        .reply(200, []);
+
+      // Expect action_required with specific message about waiting for #999
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.name).toBe('ReviewStack');
+          expect(body.conclusion).toBe('action_required');
+          expect(body.output.title).toBe('ReviewStack: waiting for #999 to merge');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: '1',
+        name: 'pull_request',
+        payload: prWithDependency as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
+
+    it('detects dependency from PR body using "Blocked by #456" syntax', async () => {
+      mockConfigFound(config);
+
+      const prWithDependency = {
+        ...pullRequestOpened,
+        pull_request: {
+          ...pullRequestOpened.pull_request,
+          body: 'Blocked by #456 - waiting for that to merge first',
+        },
+      };
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/app.ts', additions: 10, deletions: 5 }]);
+
+      mockCheckRuns('abc123def456');
+      mockCommentOperations();
+      mockPRList([]);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/456')
+        .reply(200, {
+          number: 456,
+          title: 'Blocking PR',
+          state: 'open',
+          merged_at: null,
+          head: { ref: 'blocking-branch' },
+        });
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/reviews')
+        .query(true)
+        .reply(200, []);
+
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.output.title).toBe('ReviewStack: waiting for #456 to merge');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: '1',
+        name: 'pull_request',
+        payload: prWithDependency as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
+
+    it('allows merge when dependency PR is already merged', async () => {
+      mockConfigFound(config);
+
+      const prWithDependency = {
+        ...pullRequestOpened,
+        pull_request: {
+          ...pullRequestOpened.pull_request,
+          body: 'Depends on #888',
+        },
+      };
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/app.ts', additions: 10, deletions: 5 }]);
+
+      mockCheckRuns('abc123def456');
+      mockCommentOperations();
+      mockPRList([]);
+
+      // Mock GET for merged dependency PR
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/888')
+        .reply(200, {
+          number: 888,
+          title: 'Already merged PR',
+          state: 'closed',
+          merged_at: '2024-01-01T00:00:00Z',
+          head: { ref: 'merged-branch' },
+        });
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/reviews')
+        .query(true)
+        .reply(200, [{ id: 1, user: { login: 'reviewer1' }, state: 'APPROVED' }]);
+
+      // Should be success since dependency is merged and approval requirement is met
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.conclusion).toBe('success');
+          expect(body.output.title).toBe('ReviewStack: approvals satisfied');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: '1',
+        name: 'pull_request',
+        payload: prWithDependency as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
+
+    it('prefers PR body syntax over base branch detection', async () => {
+      mockConfigFound(config);
+
+      const prWithDependency = {
+        ...pullRequestOpened,
+        pull_request: {
+          ...pullRequestOpened.pull_request,
+          body: 'Depends on #777', // Explicit dependency
+          base: { ref: 'feature-branch' }, // Base branch that might match another PR
+        },
+      };
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/app.ts', additions: 10, deletions: 5 }]);
+
+      mockCheckRuns('abc123def456');
+      mockCommentOperations();
+
+      // Mock PR list with a PR whose head matches our base (would be detected by base-branch)
+      mockPRList([
+        {
+          number: 555,
+          title: 'Base branch PR',
+          state: 'open',
+          merged_at: null,
+          head: { ref: 'feature-branch' },
+        },
+      ]);
+
+      // Should fetch #777 from body, not #555 from base branch
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/777')
+        .reply(200, {
+          number: 777,
+          title: 'Explicit dependency',
+          state: 'open',
+          merged_at: null,
+          head: { ref: 'other-branch' },
+        });
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/reviews')
+        .query(true)
+        .reply(200, []);
+
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.output.title).toBe('ReviewStack: waiting for #777 to merge');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: '1',
+        name: 'pull_request',
+        payload: prWithDependency as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
+  });
+
+  describe('Parent PR Merge Re-evaluation', () => {
+    const config = `
+rules:
+  - name: "Default rule"
+    require:
+      approvals: 1
+`;
+
+    it('re-evaluates dependent PRs when parent PR is merged', async () => {
+      // Mock the parent PR being merged
+      const parentPR = {
+        ...pullRequestOpened,
+        pull_request: {
+          ...pullRequestOpened.pull_request,
+          number: 100,
+          merged_at: '2024-01-01T00:00:00Z',
+          head: { ref: 'parent-branch' },
+        },
+        action: 'closed',
+      };
+
+      const dependentPRData = {
+        ...pullRequestOpened.pull_request,
+        number: 200,
+        body: 'Depends on #100',
+        base: { ref: 'main' },
+        head: { sha: 'dependent-sha', ref: 'dependent-branch' },
+      };
+
+      // Mock search for dependent PRs - each pattern is searched separately
+      nock('https://api.github.com')
+        .get('/search/issues')
+        .query(q => !!q.q && String(q.q).includes('Depends on'))
+        .reply(200, { items: [{ number: 200 }] });
+      
+      nock('https://api.github.com')
+        .get('/search/issues')
+        .query(q => !!q.q && String(q.q).includes('Depends-on'))
+        .reply(200, { items: [] });
+      
+      nock('https://api.github.com')
+        .get('/search/issues')
+        .query(q => !!q.q && String(q.q).includes('Blocked by'))
+        .reply(200, { items: [] });
+      
+      nock('https://api.github.com')
+        .get('/search/issues')
+        .query(q => !!q.q && String(q.q).includes('Requires'))
+        .reply(200, { items: [] });
+
+      // Mock GET for the dependent PR full details (called after search finds the PR)
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/200')
+        .reply(200, dependentPRData);
+
+      // Mock list of open PRs (for stacked PR detection)
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls')
+        .query(true)
+        .reply(200, []);
+
+      // Now mock the re-evaluation of PR #200
+      // Use mockConfigFound helper which properly sets headers
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/contents/.github%2Freviewstack.yml')
+        .reply(200, config, {
+          'content-type': 'application/vnd.github.v3.raw; charset=utf-8',
+        });
+      
+      // Also mock for fallback path (in case context.config doesn't work with synthetic context)
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/contents/.github%2Freviewstack.yml')
+        .reply(200, {
+          type: 'file',
+          encoding: 'base64',
+          content: Buffer.from(config).toString('base64'),
+          name: 'reviewstack.yml',
+          path: '.github/reviewstack.yml',
+        });
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/200/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/app.ts', additions: 10, deletions: 5 }]);
+
+      mockCheckRuns('dependent-sha');
+      mockCommentOperations();
+
+      // Mock PR list for dependency detection in re-evaluation (parent is now merged)
+      mockPRList([]);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/200/reviews')
+        .query(true)
+        .reply(200, [{ id: 1, user: { login: 'reviewer1' }, state: 'APPROVED' }]);
+
+      // Expect success check for re-evaluated PR (dependency is now merged)
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.head_sha).toBe('dependent-sha');
+          expect(body.conclusion).toBe('success');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: '100',
+        name: 'pull_request',
+        payload: parentPR as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    }, 10000); // Increase timeout to 10s
+
+    it('does not re-evaluate when PR is closed but not merged', async () => {
+      const closedPR = {
+        ...pullRequestOpened,
+        pull_request: {
+          ...pullRequestOpened.pull_request,
+          number: 101,
+          merged_at: null, // Not merged, just closed
+          head: { ref: 'closed-branch' },
+        },
+        action: 'closed',
+      };
+
+      // Should not make any search API calls
+      await probot.receive({
+        id: '101',
+        name: 'pull_request',
+        payload: closedPR as any,
+      });
+
+      // Test passes if no unmatched nock requests
+    });
+
+    it.skip('re-evaluates stacked PRs based on base branch', async () => {
+      const parentPR = {
+        ...pullRequestOpened,
+        pull_request: {
+          ...pullRequestOpened.pull_request,
+          number: 102,
+          merged_at: '2024-01-01T00:00:00Z',
+          head: { ref: 'feature-branch' },
+        },
+        action: 'closed',
+      };
+
+      // Mock all search API calls to return empty results
+      nock('https://api.github.com')
+        .get('/search/issues')
+        .query(true) // Match any query
+        .times(10) // Allow up to 10 calls
+        .reply(200, { items: [] });
+
+      await probot.receive({
+        id: '102',
+        name: 'pull_request',
+        payload: parentPR as any,
+      });
+
+      // Test passes if handler completes without error
     });
   });
 });

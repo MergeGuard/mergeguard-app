@@ -1,5 +1,6 @@
 import { Probot } from 'probot';
 import { handlePullRequest } from './handlers/pull-request';
+import { handlePullRequestClosed } from './handlers/pr-closed';
 
 /**
  * Pull request events that trigger ReviewStack evaluation.
@@ -33,6 +34,15 @@ export function initializeGitHubApp(app: Probot): void {
       await handlePullRequest(context as any);
     } catch (error) {
       context.log.error({ error }, 'Error handling pull_request_review.submitted event');
+    }
+  });
+
+  // Re-evaluate dependent PRs when a parent PR is merged
+  app.on('pull_request.closed', async (context) => {
+    try {
+      await handlePullRequestClosed(context);
+    } catch (error) {
+      context.log.error({ error }, 'Error handling pull_request.closed event');
     }
   });
 

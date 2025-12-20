@@ -11,6 +11,15 @@ Complete guide to configuring ReviewStack for your repository.
 - [Actions Reference](#actions-reference)
 - [Advanced Examples](#advanced-examples)
 - [Best Practices](#best-practices)
+  - [1. Start Simple](#1-start-simple)
+  - [2. Use Priorities Effectively](#2-use-priorities-effectively)
+  - [3. Layer Your Rules](#3-layer-your-rules)
+  - [4. Test Your Conditions](#4-test-your-conditions)
+  - [5. Use Context-Aware Checks](#5-use-context-aware-checks)
+  - [6. Protect Critical Paths](#6-protect-critical-paths)
+  - [7. Use PR Dependencies](#7-use-pr-dependencies-for-sequential-merges)
+  - [8. Validate Your Config](#8-validate-your-config)
+  - [9. Monitor Rule Effectiveness](#9-monitor-rule-effectiveness)
 
 ## Getting Started
 
@@ -658,7 +667,46 @@ Use descriptions to explain intent:
       - "security-team"
 ```
 
-### 7. Validate Your Config
+### 7. Use PR Dependencies for Sequential Merges
+
+Block PRs from merging until their dependencies are satisfied:
+
+```yaml
+# Method 1: Explicit syntax in PR description
+# Add to your PR body:
+# "Depends on #123" or "Blocked by #456" or "Requires #789"
+
+# Method 2: Stacked PRs (automatic)
+# If your PR's base branch matches another PR's head branch,
+# ReviewStack automatically detects the dependency
+
+# Example PR description:
+# """
+# This PR implements feature Y.
+#
+# Depends on #123
+#
+# Changes include:
+# - Implementation details...
+# """
+
+# ReviewStack will:
+# - Set check status to: "ReviewStack: waiting for #123 to merge"
+# - Block auto-merge actions until #123 is merged
+# - Show dependency status in PR comments:
+#   "⚠️ This PR depends on #123 - cannot merge until parent is merged"
+# - Allow merge once dependency is satisfied
+```
+
+**Supported syntax patterns:**
+- `Depends on #123`
+- `Depends-on: #456`
+- `Blocked by #789`
+- `Requires #321`
+
+**Priority:** Explicit PR body syntax is preferred over base-branch detection for clarity.
+
+### 8. Validate Your Config
 
 Always validate before pushing:
 
@@ -666,7 +714,7 @@ Always validate before pushing:
 yarn validate:config
 ```
 
-### 8. Monitor Rule Effectiveness
+### 9. Monitor Rule Effectiveness
 
 Track which rules match most often and adjust accordingly.
 

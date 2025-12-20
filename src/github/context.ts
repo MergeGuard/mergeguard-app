@@ -9,6 +9,7 @@ export interface StackedPRDependency {
   title: string;
   state: 'open' | 'closed' | 'merged';
   merged: boolean;
+  source: 'base-branch' | 'pr-body'; // How the dependency was detected
 }
 
 /**
@@ -149,6 +150,34 @@ async function collectTeamApprovals(
 }
 
 /**
+ * Detects PR dependency from PR body using dpulls-style syntax.
+ * Supported patterns:
+ * - "Depends on #123"
+ * - "Depends-on: #123"
+ * - "Blocked by #123"
+ * - "Requires #123"
+ * Returns the first PR number found, or null if none.
+ */
+function detectDependencyFromBody(prBody: string | null): number | null {
+  if (!prBody) return null;
+
+  const patterns = [
+    /depends[\s-]+on:?\s*#(\d+)/i,
+    /blocked[\s-]+by:?\s*#(\d+)/i,
+    /requires:?\s*#(\d+)/i,
+  ];
+
+  for (const pattern of patterns) {
+    const match = prBody.match(pattern);
+    if (match) {
+      return parseInt(match[1], 10);
+    }
+  }
+
+  return null;
+}
+
+/**
  * Detects if this PR is stacked on top of another open PR.
  * Returns the parent PR info if the base branch matches another open PR's head branch.
  */
@@ -159,32 +188,61 @@ async function detectStackedPRDependency(
   pr: Context<'pull_request'>['payload']['pull_request'],
 ): Promise<StackedPRDependency | null> {
   try {
-    const baseBranch = pr.base.ref;
     const currentPRNumber = pr.number;
+    let dependencyNumber: number | null = null;
+    let detectionSource: 'base-branch' | 'pr-body' | null = null;
 
-    // Search for open PRs in the same repo
-    const { data: openPRs } = await context.octokit.rest.pulls.list({
-      owner,
-      repo,
-      state: 'all', // Check both open and recently closed/merged
-      per_page: 100,
-      sort: 'updated',
-      direction: 'desc',
-    });
+    // First, check PR body for explicit "Depends on #123" syntax (preferred)
+    const bodyDependency = detectDependencyFromBody(pr.body);
+    if (bodyDependency && bodyDependency !== currentPRNumber) {
+      dependencyNumber = bodyDependency;
+      detectionSource = 'pr-body';
+      context.log.info({ dependencyNumber, source: 'pr-body' }, 'Detected PR dependency from body');
+    }
 
-    // Find a PR whose head branch matches our base branch
-    const parentPR = openPRs.find(
-      (openPR) =>
-        openPR.number !== currentPRNumber &&
-        openPR.head.ref === baseBranch,
-    );
+    // If no explicit dependency in body, check base branch (stacked PR approach)
+    if (!dependencyNumber) {
+      const baseBranch = pr.base.ref;
 
-    if (parentPR) {
+      // Search for PRs whose head branch matches our base branch using GitHub search API
+      const query = `repo:${owner}/${repo} is:pr head:${baseBranch}`;
+      const { data: searchResults } = await context.octokit.rest.search.issuesAndPullRequests({ q: query });
+
+      // Find the first PR that's not the current PR
+      const parentPRItem = searchResults.items.find((item) => item.number !== currentPRNumber);
+      
+      let parentPR = null;
+      if (parentPRItem) {
+        // Fetch full PR details
+        const { data: fullPR } = await context.octokit.rest.pulls.get({
+          owner,
+          repo,
+          pull_number: parentPRItem.number,
+        });
+        parentPR = fullPR;
+      }
+
+      if (parentPR) {
+        dependencyNumber = parentPR.number;
+        detectionSource = 'base-branch';
+        context.log.info({ dependencyNumber, source: 'base-branch' }, 'Detected PR dependency from base branch');
+      }
+    }
+
+    // If we found a dependency, fetch its details
+    if (dependencyNumber && detectionSource) {
+      const { data: dependencyPR } = await context.octokit.rest.pulls.get({
+        owner,
+        repo,
+        pull_number: dependencyNumber,
+      });
+
       return {
-        number: parentPR.number,
-        title: parentPR.title,
-        state: parentPR.state as 'open' | 'closed',
-        merged: parentPR.merged_at !== null,
+        number: dependencyPR.number,
+        title: dependencyPR.title,
+        state: dependencyPR.state as 'open' | 'closed',
+        merged: dependencyPR.merged_at !== null,
+        source: detectionSource,
       };
     }
 

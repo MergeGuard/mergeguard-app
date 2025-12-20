@@ -72,7 +72,13 @@ export async function loadReviewStackConfig(
         path: `.github/${path}`,
       });
       
-      if ('content' in response.data) {
+      // Handle both raw string responses and object responses
+      if (typeof response.data === 'string') {
+        // Raw response (when Accept: application/vnd.github.v3.raw is used)
+        const configText = response.data;
+        const YAML = await import('yaml');
+        config = YAML.parse(configText) as Config;
+      } else if ('content' in response.data) {
         const content = Buffer.from(response.data.content, 'base64').toString('utf8');
         const YAML = await import('yaml');
         config = YAML.parse(content) as Config;
