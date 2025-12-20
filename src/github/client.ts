@@ -23,12 +23,17 @@ export class GitHubClient {
     repo: string,
     pull_number: number,
     botUsername?: string,
+    existingApprovals?: Set<string>,
   ): Promise<ApprovalResult> {
     try {
       // Check if already approved
       if (botUsername) {
-        const existingApproval = await this.hasApproved(owner, repo, pull_number, botUsername);
-        if (existingApproval) {
+        // Use existingApprovals if provided to avoid redundant API call
+        const alreadyApproved = existingApprovals 
+          ? existingApprovals.has(botUsername)
+          : await this.hasApproved(owner, repo, pull_number, botUsername);
+        
+        if (alreadyApproved) {
           return {
             success: true,
             alreadyApproved: true,

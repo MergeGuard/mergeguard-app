@@ -25,6 +25,7 @@ export class PullRequestService {
     pull_number: number,
     ruleNames: string[],
     prIdentifier: PullRequestIdentifier,
+    existingApprovals?: Set<string>,
   ): Promise<ApprovalResult> {
     this.logger.info(
       { ...prIdentifier, rules: ruleNames },
@@ -38,6 +39,7 @@ export class PullRequestService {
       repo,
       pull_number,
       botUsername,
+      existingApprovals,
     );
 
     if (result.alreadyApproved) {

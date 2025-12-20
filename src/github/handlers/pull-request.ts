@@ -83,7 +83,7 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
 
   // Execute actions only when all requirements are satisfied
   if (conclusion === 'success') {
-    await executeActions(context, matchedRules, prIdentifier, githubClient, prService, checkStatus);
+    await executeActions(context, matchedRules, prIdentifier, githubClient, prService, checkStatus, prContext);
   }
 
   context.log.info(
@@ -108,6 +108,7 @@ async function executeActions(
   githubClient: GitHubClient,
   prService: PullRequestService,
   checkStatus: { passing: number; total: number; checks: any[] },
+  prContext: PullRequestContext,
 ): Promise<void> {
   const owner = context.payload.repository.owner.login;
   const repo = context.payload.repository.name;
@@ -118,7 +119,7 @@ async function executeActions(
   const autoApproveRules = matchedRules.filter((e) => e.rule.action?.autoApprove);
   if (autoApproveRules.length > 0) {
     const ruleNames = autoApproveRules.map((e) => e.rule.name);
-    await prService.autoApprovePullRequest(owner, repo, pull_number, ruleNames, prIdentifier);
+    await prService.autoApprovePullRequest(owner, repo, pull_number, ruleNames, prIdentifier, prContext.approvals);
   }
 
   // Auto-merge if configured
