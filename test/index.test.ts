@@ -1,7 +1,9 @@
 import nock from 'nock';
 import { Probot, ProbotOctokit } from 'probot';
 import pino from 'pino';
+import { jest } from '@jest/globals';
 import reviewStackApp from '../src/index';
+import { PullRequestService } from '../src/domain/pr-service';
 
 // Import fixtures
 import pullRequestOpened from './fixtures/pull_request.opened.json';
@@ -14,8 +16,9 @@ const silentLogger = pino({ level: 'silent' });
 
 describe('ReviewStack App', () => {
   let probot: Probot;
+  let updateMergeReadinessCommentSpy: ReturnType<typeof jest.spyOn>;
 
-  beforeEach(() => {
+  beforeAll(() => {
     nock.disableNetConnect();
 
     probot = new Probot({
@@ -28,11 +31,20 @@ describe('ReviewStack App', () => {
     });
 
     reviewStackApp(probot);
+
+    updateMergeReadinessCommentSpy = jest
+      .spyOn(PullRequestService.prototype, 'updateMergeReadinessComment')
+      .mockResolvedValue(true);
   });
 
-  afterEach(() => {
+  beforeEach(() => {
     nock.cleanAll();
+    nock.abortPendingRequests();
+  });
+
+  afterAll(() => {
     nock.enableNetConnect();
+    updateMergeReadinessCommentSpy.mockRestore();
   });
 
   // Helper to mock config file responses
@@ -950,7 +962,7 @@ rules:
       // Test passes if no unmatched nock requests
     });
 
-    it.skip('re-evaluates stacked PRs based on base branch', async () => {
+    it('re-evaluates stacked PRs based on base branch', async () => {
       const parentPR = {
         ...pullRequestOpened,
         pull_request: {
@@ -958,16 +970,79 @@ rules:
           number: 102,
           merged_at: '2024-01-01T00:00:00Z',
           head: { ref: 'feature-branch' },
+          base: { ref: 'main' },
         },
         action: 'closed',
       };
 
-      // Mock all search API calls to return empty results
+      const stackedPR = {
+        ...pullRequestOpened.pull_request,
+        number: 201,
+        title: 'Stacked child PR',
+        body: null,
+        base: { ref: 'feature-branch' },
+        head: { sha: 'stacked-sha', ref: 'child-branch' },
+      };
+
+      // Search for description-based dependencies (none found)
       nock('https://api.github.com')
         .get('/search/issues')
-        .query(true) // Match any query
-        .times(10) // Allow up to 10 calls
+        .query(q => !!q.q && String(q.q).includes('Depends on #102'))
         .reply(200, { items: [] });
+
+      // Search for stacked PRs whose base matches the merged PR head
+      nock('https://api.github.com')
+        .get('/search/issues')
+        .query(q => !!q.q && String(q.q).includes('base:feature-branch'))
+        .reply(200, { items: [{ number: 201, pull_request: {} }] });
+
+      // Fetch full details for the stacked PR found by base-branch search
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/201')
+        .reply(200, stackedPR);
+
+      // While re-evaluating the stacked PR, detectStackedPRDependency will look up the parent by head branch
+      nock('https://api.github.com')
+        .get('/search/issues')
+        .query(q => !!q.q && String(q.q).includes('head:feature-branch'))
+        .reply(200, { items: [{ number: 102, pull_request: {} }] });
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/102')
+        .reply(200, {
+          number: 102,
+          title: 'Parent PR',
+          state: 'closed',
+          merged_at: '2024-01-01T00:00:00Z',
+          head: { ref: 'feature-branch' },
+        });
+
+      // Config for the synthetic pull_request evaluation
+      mockConfigFound(config);
+
+      // Stacked PR context calls
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/201/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/app.ts', additions: 5, deletions: 1 }]);
+
+      mockCheckRuns('stacked-sha');
+      mockCommentOperations();
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/201/reviews')
+        .query(true)
+        .reply(200, [{ id: 1, user: { login: 'reviewer1' }, state: 'APPROVED' }]);
+
+      // Expect a success check for the stacked PR after parent merge
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.head_sha).toBe('stacked-sha');
+          expect(body.conclusion).toBe('success');
+          expect(body.output.title).toBe('ReviewStack: approvals satisfied');
+          return true;
+        })
+        .reply(201, { id: 1 });
 
       await probot.receive({
         id: '102',
@@ -975,7 +1050,7 @@ rules:
         payload: parentPR as any,
       });
 
-      // Test passes if handler completes without error
-    });
+      expect(checkCreate.isDone()).toBe(true);
+    }, 10000);
   });
 });
