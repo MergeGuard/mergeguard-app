@@ -9,6 +9,8 @@ type Octokit = Context['octokit'];
  * Abstracts GitHub API calls for easier testing and reuse across integrations.
  */
 export class GitHubClient {
+  private cachedBotUsername?: string;
+
   constructor(
     private octokit: Octokit,
     private logger?: Logger,
@@ -200,12 +202,20 @@ export class GitHubClient {
 
   /**
    * Get authenticated GitHub App information.
+   * Caches the result to avoid redundant API calls.
    */
   async getBotUsername(): Promise<string | undefined> {
+    // Return cached value if available
+    if (this.cachedBotUsername !== undefined) {
+      return this.cachedBotUsername;
+    }
+
     try {
       const { data: botUser } = await this.octokit.rest.apps.getAuthenticated();
-      return botUser?.slug ? `${botUser.slug}[bot]` : undefined;
+      this.cachedBotUsername = botUser?.slug ? `${botUser.slug}[bot]` : undefined;
+      return this.cachedBotUsername;
     } catch {
+      this.cachedBotUsername = undefined;
       return undefined;
     }
   }
