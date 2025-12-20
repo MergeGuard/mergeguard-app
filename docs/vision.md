@@ -169,6 +169,8 @@ Once all items are checked, this PR becomes mergeable according to your team pol
 
 - Slack integration (notifications, status awareness)
 
+Reference: https://friendlyfire.tech/docs
+
 ### **Slack Integration (First-Class)**
 - Notifies assigned reviewers via Slack direct messages or channels.
 - Alerts teams when reviews are pending, stale, or completed.
