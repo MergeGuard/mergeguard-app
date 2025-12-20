@@ -211,25 +211,14 @@ async function detectStackedPRDependency(
       // Find the first PR that's not the current PR
       const parentPRItem = searchResults.items.find((item) => item.number !== currentPRNumber);
       
-      let parentPR = null;
       if (parentPRItem) {
-        // Fetch full PR details
-        const { data: fullPR } = await context.octokit.rest.pulls.get({
-          owner,
-          repo,
-          pull_number: parentPRItem.number,
-        });
-        parentPR = fullPR;
-      }
-
-      if (parentPR) {
-        dependencyNumber = parentPR.number;
+        dependencyNumber = parentPRItem.number;
         detectionSource = 'base-branch';
         context.log.info({ dependencyNumber, source: 'base-branch' }, 'Detected PR dependency from base branch');
       }
     }
 
-    // If we found a dependency, fetch its details
+    // If we found a dependency, fetch its details once
     if (dependencyNumber && detectionSource) {
       const { data: dependencyPR } = await context.octokit.rest.pulls.get({
         owner,
