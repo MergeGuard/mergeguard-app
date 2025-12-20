@@ -62,6 +62,7 @@ export class PullRequestService {
     requireChecks: boolean,
     mergeMethod: 'merge' | 'squash' | 'rebase',
     prIdentifier: PullRequestIdentifier,
+    checkStatus?: { passing: number; total: number; checks: any[] },
   ): Promise<MergeResult> {
     this.logger.info(
       { ...prIdentifier, requireChecks, mergeMethod },
@@ -70,12 +71,19 @@ export class PullRequestService {
 
     // Check if all required checks have passed
     if (requireChecks) {
-      const checksPassing = await this.githubClient.areChecksPassing(
-        owner,
-        repo,
-        headSha,
-        ['ReviewStack'], // Exclude our own check
-      );
+      // Use provided checkStatus if available, otherwise fetch fresh data
+      let checksPassing: boolean;
+      if (checkStatus) {
+        // All checks must be passing
+        checksPassing = checkStatus.checks.every((check) => check.passing);
+      } else {
+        checksPassing = await this.githubClient.areChecksPassing(
+          owner,
+          repo,
+          headSha,
+          ['ReviewStack'], // Exclude our own check
+        );
+      }
 
       if (!checksPassing) {
         this.logger.info(prIdentifier, 'Not all required checks have passed, skipping auto-merge');

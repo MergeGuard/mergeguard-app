@@ -77,26 +77,24 @@ async function findDependentPRs(
   const dependentPRs = new Map<number, any>(); // Use Map to deduplicate
 
   // Method 1: Search for PRs with "Depends on #X" in description
+  // Combine all search patterns into single query with OR operator to reduce API calls
   try {
-    const searchPatterns = [
-      `repo:${owner}/${repo} is:pr is:open "Depends on #${prNumber}"`,
-      `repo:${owner}/${repo} is:pr is:open "Depends-on: #${prNumber}"`,
-      `repo:${owner}/${repo} is:pr is:open "Blocked by #${prNumber}"`,
-      `repo:${owner}/${repo} is:pr is:open "Requires #${prNumber}"`,
-    ];
+    const query = `repo:${owner}/${repo} is:pr is:open (` +
+      `"Depends on #${prNumber}" OR ` +
+      `"Depends-on: #${prNumber}" OR ` +
+      `"Blocked by #${prNumber}" OR ` +
+      `"Requires #${prNumber}")`;
 
-    for (const query of searchPatterns) {
-      const { data } = await context.octokit.rest.search.issuesAndPullRequests({ q: query });
-      for (const item of data.items) {
-        if (!dependentPRs.has(item.number)) {
-          // Fetch full PR details
-          const { data: fullPR } = await context.octokit.rest.pulls.get({
-            owner,
-            repo,
-            pull_number: item.number,
-          });
-          dependentPRs.set(item.number, fullPR);
-        }
+    const { data } = await context.octokit.rest.search.issuesAndPullRequests({ q: query });
+    for (const item of data.items) {
+      if (!dependentPRs.has(item.number)) {
+        // Fetch full PR details
+        const { data: fullPR } = await context.octokit.rest.pulls.get({
+          owner,
+          repo,
+          pull_number: item.number,
+        });
+        dependentPRs.set(item.number, fullPR);
       }
     }
   } catch (error) {

@@ -83,7 +83,7 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
 
   // Execute actions only when all requirements are satisfied
   if (conclusion === 'success') {
-    await executeActions(context, matchedRules, prIdentifier, githubClient, prService);
+    await executeActions(context, matchedRules, prIdentifier, githubClient, prService, checkStatus);
   }
 
   context.log.info(
@@ -107,6 +107,7 @@ async function executeActions(
   prIdentifier: { repo: string; pull_number: number; action: string },
   githubClient: GitHubClient,
   prService: PullRequestService,
+  checkStatus: { passing: number; total: number; checks: any[] },
 ): Promise<void> {
   const owner = context.payload.repository.owner.login;
   const repo = context.payload.repository.name;
@@ -135,6 +136,7 @@ async function executeActions(
       requireChecks,
       mergeMethod,
       prIdentifier,
+      checkStatus,
     );
   }
 }
