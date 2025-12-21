@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./docs/images/logo_small.png" alt="MergeGuard" width="150"/>
+  <img src="./docs/images/logo_compressed.jpeg" alt="MergeGuard" />
 </p>
 
 
