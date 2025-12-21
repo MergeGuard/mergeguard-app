@@ -4,7 +4,7 @@
 
 /**
  * PR status information formatted for Slack display.
- * This is a presentation model specific to the /reviewstack status command.
+ * This is a presentation model specific to the /mergeguard status command.
  */
 export interface PRStatusInfo {
   number: number;

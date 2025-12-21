@@ -1,13 +1,13 @@
 {
-  "name": "reviewstack",
+  "name": "mergeguard",
   "version": "0.1.0",
   "description": "A Probot app for configurable PR review enforcement.",
-  "homepage": "https://github.com/mvtavares/ReviewStack",
+  "homepage": "https://github.com/MergeGuard/mergeguard-app",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mvtavares/ReviewStack.git"
+    "url": "https://github.com/MergeGuard/mergeguard-app.git"
   },
-  "author": "mvtavares",
+  "author": "MergeGuard",
   "main": "dist/index.js",
   "scripts": {
     "build": "yarn validate:config && tsc -p .",

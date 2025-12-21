@@ -1,4 +1,4 @@
-# ReviewStack Architecture
+# MergeGuard Architecture
 
 This document describes the source code structure and responsibilities of each module.
 
@@ -48,7 +48,7 @@ src/
 - Contains no business logic
 
 ```typescript
-export default function reviewStackApp(app: Probot): void {
+export default function mergeGuardApp(app: Probot): void {
   initializeGitHubApp(app);
   initializeSlack(app).then(...);
 }
@@ -65,7 +65,7 @@ export default function reviewStackApp(app: Probot): void {
 **Purpose:** Configuration management
 
 - Defines TypeScript interfaces for configuration (`Rule`, `RuleConditions`, `RuleRequirements`, `RuleActions`)
-- Loads configuration from `.github/reviewstack.yml`
+- Loads configuration from `.github/mergeguard.yml`
 - Normalizes and validates configuration
 
 ### `shared/`
@@ -126,7 +126,7 @@ interface PullRequestContext {
 
 #### `checks.ts`
 - Creates and updates GitHub Check Runs
-- Provides status and summary for ReviewStack checks
+- Provides status and summary for MergeGuard checks
 - Helper for "no rules configured" neutral check
 
 #### `handlers/pull-request.ts`
@@ -165,7 +165,7 @@ interface PullRequestContext {
 **Purpose:** Routing and simple command responses
 
 - Receives Slack events (slash commands, app mentions, messages)
-- Parses command text (e.g., `/reviewstack status` → "status")
+- Parses command text (e.g., `/mergeguard status` → "status")
 - Handles **simple** commands directly (help text, basic responses)
 - Delegates to `services/` for complex operations
 - **Rule:** Keep handlers thin - no business logic, just routing

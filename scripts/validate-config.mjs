@@ -6,8 +6,8 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import YAML from 'yaml';
 
-const schemaPath = resolve(process.cwd(), 'schema/reviewstack.schema.json');
-const configPath = resolve(process.cwd(), '.github/reviewstack.yml');
+const schemaPath = resolve(process.cwd(), 'schema/mergeguard.schema.json');
+const configPath = resolve(process.cwd(), '.github/mergeguard.yml');
 
 try {
   // Load schema
@@ -24,7 +24,7 @@ try {
   const valid = validate(config);
   
   if (!valid) {
-    console.error('❌ ReviewStack configuration validation failed:');
+    console.error('❌ MergeGuard configuration validation failed:');
     console.error('');
     if (validate.errors) {
       for (const error of validate.errors) {
@@ -39,10 +39,10 @@ try {
     process.exit(1);
   }
   
-  console.log('✅ ReviewStack configuration is valid');
+  console.log('✅ MergeGuard configuration is valid');
   process.exit(0);
 } catch (error) {
-  console.error('❌ Error validating ReviewStack configuration:');
+  console.error('❌ Error validating MergeGuard configuration:');
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
 }

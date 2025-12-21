@@ -357,10 +357,10 @@ export class GitHubClient {
   }
 
   /**
-   * Find an existing ReviewStack comment on a PR.
-   * Looks for comments with the ReviewStack auto-generated marker.
+   * Find an existing MergeGuard comment on a PR.
+   * Looks for comments with the MergeGuard auto-generated marker.
    */
-  async findReviewStackComment(
+  async findMergeGuardComment(
     owner: string,
     repo: string,
     issue_number: number,
@@ -372,13 +372,13 @@ export class GitHubClient {
         issue_number,
       });
 
-      const reviewStackComment = comments.find(
-        (comment) => comment.body?.includes('<!-- This is an auto-generated comment by reviewstack -->'),
+      const mergeGuardComment = comments.find(
+        (comment) => comment.body?.includes('<!-- This is an auto-generated comment by mergeguard -->'),
       );
 
-      return reviewStackComment?.id ?? null;
+      return mergeGuardComment?.id ?? null;
     } catch (error) {
-      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to find ReviewStack comment');
+      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to find MergeGuard comment');
       return null;
     }
   }

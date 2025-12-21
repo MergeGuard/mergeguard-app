@@ -1,6 +1,6 @@
 # Configuration Guide
 
-ReviewStack uses a combination of `config.yml` and environment variables for configuration.
+MergeGuard uses a combination of `config.yml` and environment variables for configuration.
 
 ## Configuration Hierarchy
 
@@ -17,7 +17,7 @@ The `config.yml` file contains **non-sensitive** configuration values. Sensitive
 ### Example config.yml
 
 ```yaml
-# ReviewStack Configuration
+# MergeGuard Configuration
 
 github:
   # GitHub App ID (can also be set via APP_ID env var)
@@ -75,7 +75,7 @@ The Slack workspace ID (team_id) is available in:
 2. Click "Installations" in the left sidebar
 3. The installation ID is in the URL when you click on an installation
 
-Or check the startup logs - ReviewStack will log all installation IDs.
+Or check the startup logs - MergeGuard will log all installation IDs.
 
 ### Mapping Workspaces to Installations
 
@@ -93,7 +93,7 @@ slack:
       github_installation_id: 99875196
 ```
 
-When a user runs `/reviewstack status` in a Slack workspace, ReviewStack will:
+When a user runs `/mergeguard status` in a Slack workspace, MergeGuard will:
 1. Extract the workspace ID from the Slack command
 2. Look up the corresponding GitHub installation ID
 3. Use that installation's credentials to search for PRs

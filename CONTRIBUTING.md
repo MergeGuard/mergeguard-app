@@ -1,6 +1,6 @@
-# Contributing to ReviewStack
+# Contributing to MergeGuard
 
-Thanks for helping improve ReviewStack! This document captures the basics required to get a local instance running and outlines the most common developer workflows.
+Thanks for helping improve MergeGuard! This document captures the basics required to get a local instance running and outlines the most common developer workflows.
 
 ## Local development quickstart
 
@@ -16,7 +16,7 @@ Thanks for helping improve ReviewStack! This document captures the basics requir
    ```bash
    yarn start
    ```
-4. Use `.github/reviewstack.example.yml` as a starting point for repository configuration. The app currently logs the loaded rules for each pull request event and will enforce approvals and automation behaviors in subsequent iterations.
+4. Use `.github/mergeguard.example.yml` as a starting point for repository configuration. The app currently logs the loaded rules for each pull request event and will enforce approvals and automation behaviors in subsequent iterations.
 
 During active development you can use the faster TypeScript reload loop:
 ```bash

@@ -2,7 +2,7 @@ import { Context } from 'probot';
 
 export type CheckConclusion = 'success' | 'neutral' | 'action_required';
 
-export const CHECK_NAME = 'ReviewStack';
+export const CHECK_NAME = 'MergeGuard';
 
 /**
  * Creates a GitHub Check Run with the specified conclusion and summary.
@@ -42,7 +42,7 @@ export async function createNoRulesCheck(
     context,
     headSha,
     'neutral',
-    'ReviewStack: no rules configured',
-    ['No ReviewStack rules configured. Add a `.github/reviewstack.yml` to enable approvals enforcement.'],
+    'MergeGuard: no rules configured',
+    ['No MergeGuard rules configured. Add a `.github/mergeguard.yml` to enable approvals enforcement.'],
   );
 }

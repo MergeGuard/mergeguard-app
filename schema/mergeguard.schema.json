@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/mvtavares/review-stack/schema/reviewstack.schema.json",
-  "title": "ReviewStack Configuration",
-  "description": "Configuration schema for ReviewStack - a GitHub App for conditional PR review automation",
+  "$id": "https://github.com/MergeGuard/mergeguard-app/schema/mergeguard.schema.json",
+  "title": "MergeGuard Configuration",
+  "description": "Configuration schema for MergeGuard - a GitHub App for conditional PR review automation",
   "type": "object",
   "required": ["rules"],
   "properties": {

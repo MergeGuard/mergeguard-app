@@ -2,7 +2,7 @@ import nock from 'nock';
 import { Probot, ProbotOctokit } from 'probot';
 import pino from 'pino';
 import { jest } from '@jest/globals';
-import reviewStackApp from '../src/index';
+import mergeGuardApp from '../src/index';
 import { PullRequestService } from '../src/domain/pr-service';
 
 // Import fixtures
@@ -14,7 +14,7 @@ import pullRequestOpenedDependabot from './fixtures/pull_request.opened.dependab
 // Create a silent logger to prevent open handles from pino streams
 const silentLogger = pino({ level: 'silent' });
 
-describe('ReviewStack App', () => {
+describe('MergeGuard App', () => {
   let probot: Probot;
   let updateMergeReadinessCommentSpy: ReturnType<typeof jest.spyOn>;
 
@@ -30,7 +30,7 @@ describe('ReviewStack App', () => {
       }),
     });
 
-    reviewStackApp(probot);
+    mergeGuardApp(probot);
 
     updateMergeReadinessCommentSpy = jest
       .spyOn(PullRequestService.prototype, 'updateMergeReadinessComment')
@@ -51,7 +51,7 @@ describe('ReviewStack App', () => {
   function mockConfigFound(config: string) {
     // The probot config plugin requests raw format, so return plain YAML text
     nock('https://api.github.com')
-      .get('/repos/test-owner/test-repo/contents/.github%2Freviewstack.yml')
+      .get('/repos/test-owner/test-repo/contents/.github%2Fmergeguard.yml')
       .reply(200, config, {
         'content-type': 'application/vnd.github.v3.raw; charset=utf-8',
       });
@@ -59,12 +59,12 @@ describe('ReviewStack App', () => {
 
   function mockConfigNotFound() {
     nock('https://api.github.com')
-      .get('/repos/test-owner/test-repo/contents/.github%2Freviewstack.yml')
+      .get('/repos/test-owner/test-repo/contents/.github%2Fmergeguard.yml')
       .reply(404, { message: 'Not Found' });
 
     // Fallback to org-wide .github repo
     nock('https://api.github.com')
-      .get('/repos/test-owner/.github/contents/.github%2Freviewstack.yml')
+      .get('/repos/test-owner/.github/contents/.github%2Fmergeguard.yml')
       .reply(404, { message: 'Not Found' });
   }
 
@@ -77,7 +77,7 @@ describe('ReviewStack App', () => {
 
   // Helper to mock list comments and create/update comment
   function mockCommentOperations() {
-    // Mock list comments - no existing ReviewStack comment
+    // Mock list comments - no existing MergeGuard comment
     nock('https://api.github.com')
       .get(/\/repos\/test-owner\/test-repo\/issues\/\d+\/comments/)
       .reply(200, []);
@@ -142,7 +142,7 @@ describe('ReviewStack App', () => {
       // Expect a neutral check to be created
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
-          expect(body.name).toBe('ReviewStack');
+          expect(body.name).toBe('MergeGuard');
           expect(body.conclusion).toBe('neutral');
           expect(body.output.title).toContain('no rules configured');
           return true;
@@ -200,7 +200,7 @@ rules:
       // Expect action_required check (missing approval)
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
-          expect(body.name).toBe('ReviewStack');
+          expect(body.name).toBe('MergeGuard');
           expect(body.conclusion).toBe('action_required');
           expect(body.output.title).toContain('approvals pending');
           expect(body.output.summary).toContain('Missing 1 approval');
@@ -246,7 +246,7 @@ rules:
       // Expect success check
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
-          expect(body.name).toBe('ReviewStack');
+          expect(body.name).toBe('MergeGuard');
           expect(body.conclusion).toBe('success');
           return true;
         })
@@ -285,7 +285,7 @@ rules:
       // Check should indicate no rules matched
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
-          expect(body.name).toBe('ReviewStack');
+          expect(body.name).toBe('MergeGuard');
           expect(body.output.summary).toContain('No configured rules matched');
           return true;
         })
@@ -348,7 +348,7 @@ rules:
       // Expect action_required (need 2 approvals + team)
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
-          expect(body.name).toBe('ReviewStack');
+          expect(body.name).toBe('MergeGuard');
           expect(body.conclusion).toBe('action_required');
           expect(body.output.summary).toContain('Missing 1 approval');
           expect(body.output.summary).toContain('platform-team');
@@ -390,7 +390,7 @@ rules:
       // Still action_required due to team requirement
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
-          expect(body.name).toBe('ReviewStack');
+          expect(body.name).toBe('MergeGuard');
           expect(body.conclusion).toBe('action_required');
           expect(body.output.summary).toContain('platform-team');
           return true;
@@ -449,7 +449,7 @@ rules:
       // Expect success (no approvals required)
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
-          expect(body.name).toBe('ReviewStack');
+          expect(body.name).toBe('MergeGuard');
           expect(body.conclusion).toBe('success');
           expect(body.output.summary).toContain('Dependabot updates');
           return true;
@@ -487,7 +487,7 @@ rules:
       // No rules match for regular user
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
-          expect(body.name).toBe('ReviewStack');
+          expect(body.name).toBe('MergeGuard');
           expect(body.output.summary).toContain('No configured rules matched');
           return true;
         })
@@ -550,7 +550,7 @@ rules:
 
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
-          expect(body.name).toBe('ReviewStack');
+          expect(body.name).toBe('MergeGuard');
           // Should match small change rule only
           expect(body.output.summary).toContain('Small change - fast path');
           expect(body.output.summary).not.toContain('Infrastructure changes');
@@ -641,9 +641,9 @@ rules:
       // Expect action_required with specific message about waiting for #999
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
-          expect(body.name).toBe('ReviewStack');
+          expect(body.name).toBe('MergeGuard');
           expect(body.conclusion).toBe('action_required');
-          expect(body.output.title).toBe('ReviewStack: waiting for #999 to merge');
+          expect(body.output.title).toBe('MergeGuard: waiting for #999 to merge');
           return true;
         })
         .reply(201, { id: 1 });
@@ -694,7 +694,7 @@ rules:
 
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
-          expect(body.output.title).toBe('ReviewStack: waiting for #456 to merge');
+          expect(body.output.title).toBe('MergeGuard: waiting for #456 to merge');
           return true;
         })
         .reply(201, { id: 1 });
@@ -748,7 +748,7 @@ rules:
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
           expect(body.conclusion).toBe('success');
-          expect(body.output.title).toBe('ReviewStack: approvals satisfied');
+          expect(body.output.title).toBe('MergeGuard: approvals satisfied');
           return true;
         })
         .reply(201, { id: 1 });
@@ -811,7 +811,7 @@ rules:
 
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
-          expect(body.output.title).toBe('ReviewStack: waiting for #777 to merge');
+          expect(body.output.title).toBe('MergeGuard: waiting for #777 to merge');
           return true;
         })
         .reply(201, { id: 1 });
@@ -890,20 +890,20 @@ rules:
       // Now mock the re-evaluation of PR #200
       // Use mockConfigFound helper which properly sets headers
       nock('https://api.github.com')
-        .get('/repos/test-owner/test-repo/contents/.github%2Freviewstack.yml')
+        .get('/repos/test-owner/test-repo/contents/.github%2Fmergeguard.yml')
         .reply(200, config, {
           'content-type': 'application/vnd.github.v3.raw; charset=utf-8',
         });
       
       // Also mock for fallback path (in case context.config doesn't work with synthetic context)
       nock('https://api.github.com')
-        .get('/repos/test-owner/test-repo/contents/.github%2Freviewstack.yml')
+        .get('/repos/test-owner/test-repo/contents/.github%2Fmergeguard.yml')
         .reply(200, {
           type: 'file',
           encoding: 'base64',
           content: Buffer.from(config).toString('base64'),
-          name: 'reviewstack.yml',
-          path: '.github/reviewstack.yml',
+          name: 'mergeguard.yml',
+          path: '.github/mergeguard.yml',
         });
 
       nock('https://api.github.com')
@@ -1039,7 +1039,7 @@ rules:
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
           expect(body.head_sha).toBe('stacked-sha');
           expect(body.conclusion).toBe('success');
-          expect(body.output.title).toBe('ReviewStack: approvals satisfied');
+          expect(body.output.title).toBe('MergeGuard: approvals satisfied');
           return true;
         })
         .reply(201, { id: 1 });

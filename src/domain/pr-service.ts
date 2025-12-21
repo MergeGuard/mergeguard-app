@@ -43,7 +43,7 @@ export class PullRequestService {
     );
 
     if (result.alreadyApproved) {
-      this.logger.info(prIdentifier, 'PR already approved by ReviewStack, skipping duplicate approval');
+      this.logger.info(prIdentifier, 'PR already approved by MergeGuard, skipping duplicate approval');
     } else if (result.success) {
       this.logger.info(prIdentifier, 'PR auto-approved successfully');
     } else {
@@ -83,7 +83,7 @@ export class PullRequestService {
           owner,
           repo,
           headSha,
-          ['ReviewStack'], // Exclude our own check
+          ['MergeGuard'], // Exclude our own check
         );
       }
 
@@ -160,7 +160,7 @@ export class PullRequestService {
   ): Promise<boolean> {
     try {
       const comment = this.buildMergeReadinessComment(evaluations, prContext, checkStatus, stackedPRDependency);
-      const existingCommentId = await this.githubClient.findReviewStackComment(owner, repo, pull_number);
+      const existingCommentId = await this.githubClient.findMergeGuardComment(owner, repo, pull_number);
 
       let success: boolean;
       if (existingCommentId) {
@@ -201,7 +201,7 @@ export class PullRequestService {
     const requiresChecks = matchedRules.some((e) => e.rule.action?.autoMerge?.requireChecks === true);
     const checksArePassing = checkStatus.passing === checkStatus.total;
 
-    let comment = '<!-- This is an auto-generated comment by reviewstack -->\n';
+    let comment = '<!-- This is an auto-generated comment by mergeguard -->\n';
     comment += '## PR Merge Readiness\n\n';
 
     // Stacked PR dependency warning

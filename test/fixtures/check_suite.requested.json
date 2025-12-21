@@ -24,8 +24,8 @@
     ],
     "app": {
       "id": 1,
-      "name": "ReviewStack",
-      "slug": "reviewstack"
+      "name": "MergeGuard",
+      "slug": "mergeguard"
     },
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-01T00:00:00Z"

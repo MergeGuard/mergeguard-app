@@ -3,7 +3,7 @@ import { handlePullRequest } from './handlers/pull-request';
 import { handlePullRequestClosed } from './handlers/pr-closed';
 
 /**
- * Pull request events that trigger ReviewStack evaluation.
+ * Pull request events that trigger MergeGuard evaluation.
  * Only includes events that affect merge readiness (code changes, PR state, etc.)
  * Excludes events like 'labeled', 'assigned', 'edited' to reduce unnecessary processing.
  */
@@ -15,14 +15,14 @@ const PULL_REQUEST_EVENTS = [
 ] as const;
 
 /**
- * ReviewStack GitHub App
+ * MergeGuard GitHub App
  *
  * Enforces configurable review rules on pull requests.
  */
 export function initializeGitHubApp(app: Probot): void {
   // Health check
   app.on('ping', async (context) => {
-    context.log.info('ReviewStack GitHub app is alive');
+    context.log.info('MergeGuard GitHub app is alive');
   });
 
   // Pull request events
@@ -50,12 +50,12 @@ export function initializeGitHubApp(app: Probot): void {
   // Using check_suite instead of check_run reduces webhooks dramatically (1 event per suite vs N events per check)
   app.on('check_suite.completed', async (context) => {
     try {
-      // Ignore check suites from ReviewStack itself to avoid infinite loops
+      // Ignore check suites from MergeGuard itself to avoid infinite loops
       const appSlug = context.payload.check_suite.app?.slug;
       const appName = context.payload.check_suite.app?.name;
       
-      if (appSlug === 'reviewstack' || appName === 'ReviewStack' || appName?.toLowerCase().includes('reviewstack')) {
-        context.log.debug({ appSlug, appName }, 'Ignoring ReviewStack check suite to prevent feedback loop');
+      if (appSlug === 'mergeguard' || appName === 'MergeGuard' || appName?.toLowerCase().includes('mergeguard')) {
+        context.log.debug({ appSlug, appName }, 'Ignoring MergeGuard check suite to prevent feedback loop');
         return;
       }
 
@@ -88,5 +88,5 @@ export function initializeGitHubApp(app: Probot): void {
     }
   });
 
-  app.log.info('ReviewStack GitHub app initialized');
+  app.log.info('MergeGuard GitHub app initialized');
 }

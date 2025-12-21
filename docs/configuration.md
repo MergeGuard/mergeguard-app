@@ -1,6 +1,6 @@
 # Configuration Guide
 
-Complete guide to configuring ReviewStack for your repository.
+Complete guide to configuring MergeGuard for your repository.
 
 ## Table of Contents
 
@@ -23,7 +23,7 @@ Complete guide to configuring ReviewStack for your repository.
 
 ## Getting Started
 
-Create a `.github/reviewstack.yml` file in your repository:
+Create a `.github/mergeguard.yml` file in your repository:
 
 ```yaml
 rules:
@@ -313,7 +313,7 @@ require:
 
 **Context-Aware Conditional Checks:**
 
-This is ReviewStack's solution to expensive CI costs. Instead of running all checks for every PR, you can:
+This is MergeGuard's solution to expensive CI costs. Instead of running all checks for every PR, you can:
 - Only require expensive E2E tests when backend changes are made
 - Skip frontend tests when only docs are changed
 - Conditionally enforce security scans based on file paths
@@ -678,7 +678,7 @@ Block PRs from merging until their dependencies are satisfied:
 
 # Method 2: Stacked PRs (automatic)
 # If your PR's base branch matches another PR's head branch,
-# ReviewStack automatically detects the dependency
+# MergeGuard automatically detects the dependency
 
 # Example PR description:
 # """
@@ -690,8 +690,8 @@ Block PRs from merging until their dependencies are satisfied:
 # - Implementation details...
 # """
 
-# ReviewStack will:
-# - Set check status to: "ReviewStack: waiting for #123 to merge"
+# MergeGuard will:
+# - Set check status to: "MergeGuard: waiting for #123 to merge"
 # - Block auto-merge actions until #123 is merged
 # - Show dependency status in PR comments:
 #   "⚠️ This PR depends on #123 - cannot merge until parent is merged"

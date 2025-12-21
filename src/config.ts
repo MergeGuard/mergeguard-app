@@ -1,6 +1,6 @@
 import { Context } from 'probot';
 
-export const DEFAULT_CONFIG_PATH = 'reviewstack.yml';
+export const DEFAULT_CONFIG_PATH = 'mergeguard.yml';
 
 export type SemverLevel = 'patch' | 'minor' | 'major';
 
@@ -47,11 +47,11 @@ export const defaultConfig: Config = {
   rules: [],
 };
 
-export async function loadReviewStackConfig(
+export async function loadMergeGuardConfig(
   context: Context,
   path: string = DEFAULT_CONFIG_PATH,
 ): Promise<Config> {
-  context.log.debug({ configPath: path }, 'Loading ReviewStack configuration');
+  context.log.debug({ configPath: path }, 'Loading MergeGuard configuration');
   
   // Use context.config if available (pull_request events), otherwise fetch directly
   let config: Config;
@@ -97,7 +97,7 @@ export async function loadReviewStackConfig(
   
   const normalized = normalizeConfig(config);
   if (!normalized.rules.length) {
-    context.log.info({ configPath: path }, 'ReviewStack config not found or empty');
+    context.log.info({ configPath: path }, 'MergeGuard config not found or empty');
   } else {
     context.log.debug(
       {
@@ -105,7 +105,7 @@ export async function loadReviewStackConfig(
         rulesCount: normalized.rules.length,
         ruleNames: normalized.rules.map((r) => r.name),
       },
-      'ReviewStack configuration loaded successfully',
+      'MergeGuard configuration loaded successfully',
     );
   }
   return normalized;

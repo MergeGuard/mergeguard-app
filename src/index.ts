@@ -4,11 +4,11 @@ import { initializeSlack } from './slack';
 import { ConfigService } from './app-config';
 
 /**
- * ReviewStack - Probot App Entry Point
+ * MergeGuard - Probot App Entry Point
  *
  * Orchestrates GitHub and Slack integrations.
  */
-export default function reviewStackApp(app: Probot): void {
+export default function mergeGuardApp(app: Probot): void {
   // Initialize configuration service
   const configService = new ConfigService(undefined, app.log);
   const config = configService.getResolvedConfig();

@@ -1,10 +1,10 @@
-# ReviewStack Configuration Schema
+# MergeGuard Configuration Schema
 
-This directory contains the JSON Schema definition for ReviewStack configuration files.
+This directory contains the JSON Schema definition for MergeGuard configuration files.
 
 ## Schema File
 
-- **`reviewstack.schema.json`** - JSON Schema (draft-07) that validates ReviewStack YAML configuration files
+- **`mergeguard.schema.json`** - JSON Schema (draft-07) that validates MergeGuard YAML configuration files
 
 ## Validation
 
@@ -124,7 +124,7 @@ rules:
 The validator provides detailed error messages:
 
 ```bash
-❌ ReviewStack configuration validation failed:
+❌ MergeGuard configuration validation failed:
 
   /rules/0/if/maxLocChanged: must be >= 0
     Details: {"comparison":">=","limit":0}
@@ -148,10 +148,10 @@ yarn test schema.test.ts
 
 ### VS Code / IDEs
 
-Add this to your `.github/reviewstack.yml` for IDE validation:
+Add this to your `.github/mergeguard.yml` for IDE validation:
 
 ```yaml
-# yaml-language-server: $schema=../schema/reviewstack.schema.json
+# yaml-language-server: $schema=../schema/mergeguard.schema.json
 rules:
   - name: "Example"
 ```

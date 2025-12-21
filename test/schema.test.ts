@@ -4,20 +4,20 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import YAML from 'yaml';
 
-describe('ReviewStack Configuration Schema', () => {
+describe('MergeGuard Configuration Schema', () => {
   let ajv: Ajv;
   let schema: any;
 
   beforeAll(() => {
-    const schemaPath = resolve(process.cwd(), 'schema/reviewstack.schema.json');
+    const schemaPath = resolve(process.cwd(), 'schema/mergeguard.schema.json');
     schema = JSON.parse(readFileSync(schemaPath, 'utf8'));
     ajv = new Ajv({ allErrors: true, verbose: true });
     addFormats(ajv);
   });
 
   describe('Valid configurations', () => {
-    it('should validate the actual reviewstack.yml config', () => {
-      const configPath = resolve(process.cwd(), '.github/reviewstack.yml');
+    it('should validate the actual mergeguard.yml config', () => {
+      const configPath = resolve(process.cwd(), '.github/mergeguard.yml');
       const configYaml = readFileSync(configPath, 'utf8');
       const config = YAML.parse(configYaml);
 

@@ -1,6 +1,6 @@
 # Slack Integration
 
-ReviewStack supports Slack integration to notify teams about PR review status, approvals, and merge events.
+MergeGuard supports Slack integration to notify teams about PR review status, approvals, and merge events.
 
 ## Setup
 
@@ -8,7 +8,7 @@ ReviewStack supports Slack integration to notify teams about PR review status, a
 
 1. Go to https://api.slack.com/apps
 2. Click "Create New App" → "From scratch"
-3. Name your app "ReviewStack" and select your workspace
+3. Name your app "MergeGuard" and select your workspace
 4. Click "Create App"
 
 ### 2. Configure Bot Token Scopes
@@ -21,7 +21,7 @@ Navigate to **OAuth & Permissions** and add these Bot Token Scopes:
 - `channels:read` - View basic channel info
 - `groups:read` - View private channel info
 - `im:write` - Start direct messages with people
-- `users:read.email` - View email addresses (required for `/reviewstack status`)
+- `users:read.email` - View email addresses (required for `/mergeguard status`)
 
 ### 3. Install App to Workspace
 
@@ -47,9 +47,9 @@ For local development without exposing a public URL:
 
 1. Navigate to **Slash Commands**
 2. Click "Create New Command"
-3. Command: `/reviewstack`
+3. Command: `/mergeguard`
 4. Request URL: `https://your-domain.com/slack/events` (or use Socket Mode)
-5. Short Description: "Interact with ReviewStack"
+5. Short Description: "Interact with MergeGuard"
 6. Click "Save"
 
 ### 7. Subscribe to Events
@@ -83,20 +83,20 @@ SLACK_PORT=3001
 
 ### Built-in Commands
 
-- **`/reviewstack help`** - Get help and available commands
-- **`/reviewstack status`** - Check your PR review status (shows PRs waiting for your review and PRs you've reviewed today)
-- **Mention the bot** - Tag `@ReviewStack` in any channel to interact
+- **`/mergeguard help`** - Get help and available commands
+- **`/mergeguard status`** - Check your PR review status (shows PRs waiting for your review and PRs you've reviewed today)
+- **Mention the bot** - Tag `@MergeGuard` in any channel to interact
 
 ### Example Interactions
 
 ```
-@ReviewStack help
-/reviewstack status
+@MergeGuard help
+/mergeguard status
 ```
 
 ### Status Command
 
-The `/reviewstack status` command shows:
+The `/mergeguard status` command shows:
 
 1. **Open PRs waiting for your review** - Pull requests where you're a requested reviewer
 2. **Open PRs already reviewed today** - Pull requests you've reviewed today (merged or still open)
@@ -112,7 +112,7 @@ Example output:
 *Open PRs already reviewed today:*
 • #3439 – "Fix 123 bug" (merged, reviewers: @bob, @carol)
 
-Tip: Use /reviewstack reassign #3412 to rotate this PR to the next reviewer.
+Tip: Use /mergeguard reassign #3412 to rotate this PR to the next reviewer.
 ```
 
 ## Architecture

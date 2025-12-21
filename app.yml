@@ -1,9 +1,9 @@
-# ReviewStack GitHub App Manifest
+# MergeGuard GitHub App Manifest
 # This file defines the GitHub App configuration for automatic registration
 
-name: ReviewStack
+name: MergeGuard
 description: A Probot app for configurable PR review enforcement with dynamic approval rules.
-url: https://github.com/mvtavares/ReviewStack
+url: https://github.com/MergeGuard/mergeguard-app
 public: true
 
 # Webhook events the app subscribes to

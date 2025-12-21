@@ -2,14 +2,14 @@
   "action": "completed",
   "check_run": {
     "id": 1,
-    "name": "ReviewStack",
+    "name": "MergeGuard",
     "head_sha": "abc123def456",
     "status": "completed",
     "conclusion": "success",
     "started_at": "2024-01-01T00:00:00Z",
     "completed_at": "2024-01-01T00:01:00Z",
     "output": {
-      "title": "ReviewStack: approvals satisfied",
+      "title": "MergeGuard: approvals satisfied",
       "summary": "Evaluated 1 rule(s). 1 matched.\nApprovals recorded: 1.",
       "text": null,
       "annotations_count": 0,
@@ -20,8 +20,8 @@
     },
     "app": {
       "id": 1,
-      "name": "ReviewStack",
-      "slug": "reviewstack"
+      "name": "MergeGuard",
+      "slug": "mergeguard"
     },
     "pull_requests": [
       {

@@ -1,7 +1,7 @@
-# ReviewStack AI Coding Instructions
+# MergeGuard AI Coding Instructions
 
 ## What This Project Does
-ReviewStack is a GitHub App (Probot) that enforces configurable PR review policies. It evaluates rules against PR context (files changed, LOC, labels, dependencies) to auto-approve, require reviews, or block merges via GitHub Check Runs. Includes Slack integration and supports PR dependency chains.
+MergeGuard is a GitHub App (Probot) that enforces configurable PR review policies. It evaluates rules against PR context (files changed, LOC, labels, dependencies) to auto-approve, require reviews, or block merges via GitHub Check Runs. Includes Slack integration and supports PR dependency chains.
 
 ## Critical Architecture Rules
 
@@ -62,7 +62,7 @@ index.ts (orchestration only)
 
 ## Configuration System
 
-Rules live in `.github/reviewstack.yml`:
+Rules live in `.github/mergeguard.yml`:
 ```yaml
 rules:
   - name: "Rule name"

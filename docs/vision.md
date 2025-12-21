@@ -1,33 +1,33 @@
-# ReviewStack: Vision and Roadmap
+# MergeGuard: Vision and Roadmap
 
 ## Summary
-ReviewStack is a GitHub App designed to bring policy-driven intelligence to GitHub pull request reviews and branch protection. It extends GitHub’s native capabilities with conditional enforcement, dynamic approval rules, and context-aware required checks—reducing CI cost, improving signal-to-noise, and keeping teams aligned without changing how they work inside GitHub.
+MergeGuard is a GitHub App designed to bring policy-driven intelligence to GitHub pull request reviews and branch protection. It extends GitHub’s native capabilities with conditional enforcement, dynamic approval rules, and context-aware required checks—reducing CI cost, improving signal-to-noise, and keeping teams aligned without changing how they work inside GitHub.
 
-At its core, ReviewStack acts as a deterministic decision layer on top of pull requests, turning static branch protection rules into flexible, repository-defined policies. 
+At its core, MergeGuard acts as a deterministic decision layer on top of pull requests, turning static branch protection rules into flexible, repository-defined policies. 
 
-Built for engineering teams of any size, ReviewStack automates complex approval rules while maintaining transparency and reducing merge friction.
+Built for engineering teams of any size, MergeGuard automates complex approval rules while maintaining transparency and reducing merge friction.
 
 ---
 
 ## Vision
 
-ReviewStack aims to turn pull request enforcement from a static gate into a smart, policy-driven system—without leaving GitHub.
+MergeGuard aims to turn pull request enforcement from a static gate into a smart, policy-driven system—without leaving GitHub.
 
 To empower engineering teams with a smart, adaptive, and policy-driven code review automation tool that ensures code quality. It makes the pull request enforcement smarter, cheaper, and more predictable by introducing a policy engine that understands context—what changed, who changed it, and why—while remaining fully native to GitHub’s workflow and guarantees.
 
-ReviewStack focuses on solving the hard gaps in GitHub’s review and branch protection model without introducing new approval surfaces or external dependencies.
+MergeGuard focuses on solving the hard gaps in GitHub’s review and branch protection model without introducing new approval surfaces or external dependencies.
 
 ---
-## Why ReviewStack vs GitHub Native
+## Why MergeGuard vs GitHub Native
 
 GitHub provides powerful primitives—CODEOWNERS, branch protection rules, required checks—but they are intentionally static. Once a check is marked as required, GitHub has no native way to decide *when* it should apply.
 
-ReviewStack fills this gap by introducing:
+MergeGuard fills this gap by introducing:
 - **Context-aware required checks** (paths, labels, authors, metadata).
 - **Policy-based approvals** that go beyond static CODEOWNERS rules.
 - **Deterministic evaluation** that preserves GitHub’s merge guarantees.
 
-Instead of adding more workflows or exceptions, ReviewStack centralizes decision-making in a single, auditable policy layer.
+Instead of adding more workflows or exceptions, MergeGuard centralizes decision-making in a single, auditable policy layer.
 
 ---
 
@@ -68,7 +68,7 @@ This reduces CI cost and noise by avoiding redundant workflow executions.
   - Explicit syntax in PR description: `Depends on #123`, `Blocked by #456`, `Requires #789`
   - Base-branch detection for stacked PRs (when base branch matches another PR's head branch)
 - Enforces merge order by preventing child PRs from merging before parent PRs
-- Shows clear status checks: `ReviewStack: waiting for #123 to merge`
+- Shows clear status checks: `MergeGuard: waiting for #123 to merge`
 - Displays dependency status in PR comments with merge blocking warnings
 - Prefers explicit PR body syntax over base-branch inference for clarity
 
@@ -78,7 +78,7 @@ This reduces CI cost and noise by avoiding redundant workflow executions.
 #### 6.1 Basic YAML-style Policy Rules
 
 ```yaml
-reviewStack:
+mergeGuard:
   rules:
     - name: "Small change – fast path"
       description: "Tiny changes can be merged with a single owner review."
@@ -147,14 +147,14 @@ reviewStack:
 #### 6.3 Example PR Flow
 
 1. A developer opens a PR touching `docs/README.md` file.
-2. ReviewStack parses the policy file, finds the `team-123` rule.
+2. MergeGuard parses the policy file, finds the `team-123` rule.
 3. It posts a GitHub PR comment with a summary and a link to the PR.
-4. Once the required approvals are collected and checks are green, the ReviewStack status check turns green, making the PR mergeable.
+4. Once the required approvals are collected and checks are green, the MergeGuard status check turns green, making the PR mergeable.
 
 #### 6.4 GitHub PR Comment – Merge Readiness Checklist
 
 ```markdown
-### ReviewStack – Merge readiness
+### MergeGuard – Merge readiness
 
 - [x] All required checks passed (CI, security, lint)
 - [x] Rule: "Small change – fast path" matched
@@ -165,7 +165,7 @@ reviewStack:
 Once all items are checked, this PR becomes mergeable according to your team policy.
 ```
 
-## Future Roadmap - Review Stack V2
+## Future Roadmap - MergeGuard V2
 
 - Slack integration (notifications, status awareness)
 
@@ -180,7 +180,7 @@ Reference: https://friendlyfire.tech/docs
 #### Slack Direct Message – New Review Assigned
 
 ```text
-ReviewStack 
+MergeGuard 
 You have been assigned to review PR #3421 in repo org/services-abc.
 
 Title: Add new screen
@@ -197,13 +197,13 @@ Actions:
 #### Slack Channel Notification – Stale Reviews
 
 ```text
-ReviewStack – Daily review digest
+MergeGuard – Daily review digest
 
 Open PRs waiting on team-abc:
 • #3412 – "Refactor service A" (waiting 2 days, reviewers: @alice)
 • #3430 – "Fix rounding bug" (waiting 1 day, reviewers: @bob, @carol)
 
-Tip: Use /reviewstack reassign #3412 to rotate this PR to the next reviewer.
+Tip: Use /mergeguard reassign #3412 to rotate this PR to the next reviewer.
 ```
 
 ---

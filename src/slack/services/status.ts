@@ -201,7 +201,7 @@ export class StatusService {
     }
 
     // Add tip
-    message += '\n_Tip: Use `/reviewstack reassign #1234` to rotate a PR to the next reviewer._';
+    message += '\n_Tip: Use `/mergeguard reassign #1234` to rotate a PR to the next reviewer._';
 
     return message;
   }

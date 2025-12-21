@@ -1,5 +1,5 @@
 import { Context } from 'probot';
-import { loadReviewStackConfig } from '../../config';
+import { loadMergeGuardConfig } from '../../config';
 import { evaluateRules, filterByPriority, RuleEvaluation } from '../rules';
 import { buildPullRequestContext, createPullRequestIdentifier, PullRequestContext } from '../context';
 import { createCheckRun, createNoRulesCheck, CheckConclusion } from '../checks';
@@ -16,7 +16,7 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
   context.log.info(prIdentifier, 'Processing pull request event');
   logPullRequestDetails(context, prIdentifier);
 
-  const config = await loadReviewStackConfig(context);
+  const config = await loadMergeGuardConfig(context);
 
   if (!config.rules.length) {
     context.log.info(prIdentifier, 'No rules configured, creating neutral check');
@@ -53,11 +53,11 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
   // Create specific title based on blocking reason
   let title: string;
   if (conclusion === 'success') {
-    title = 'ReviewStack: approvals satisfied';
+    title = 'MergeGuard: approvals satisfied';
   } else if (hasUnmergedDependency) {
-    title = `ReviewStack: waiting for #${prContext.stackedPRDependency!.number} to merge`;
+    title = `MergeGuard: waiting for #${prContext.stackedPRDependency!.number} to merge`;
   } else {
-    title = 'ReviewStack: approvals pending';
+    title = 'MergeGuard: approvals pending';
   }
   const summaryLines = buildSummaryLines(evaluations, prContext);
 
@@ -94,7 +94,7 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
       unmetRules: unmetRules.map((r) => r.rule.name),
       approvalsCollected: prContext.approvals.size,
     },
-    'ReviewStack evaluation complete - check run created',
+    'MergeGuard evaluation complete - check run created',
   );
 }
 
@@ -252,8 +252,8 @@ async function getCheckStatus(
   const githubClient = new GitHubClient(context.octokit, context.log);
   const checkRuns = await githubClient.getCheckRuns(owner, repo, headSha);
 
-  // Exclude ReviewStack's own check
-  const relevantChecks = checkRuns.filter((check) => check.name !== 'ReviewStack');
+  // Exclude MergeGuard's own check
+  const relevantChecks = checkRuns.filter((check) => check.name !== 'MergeGuard');
 
   const checks = relevantChecks.map((check) => {
     const passingConclusions = ['success', 'neutral', 'skipped'];

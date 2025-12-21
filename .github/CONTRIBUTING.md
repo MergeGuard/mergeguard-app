@@ -1,4 +1,4 @@
-# Contributing to ReviewStack
+# Contributing to MergeGuard
 
 ## Development Workflow
 

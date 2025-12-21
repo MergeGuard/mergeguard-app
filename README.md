@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="./docs/images/logo_compressed.png" alt="Review Stack" width="150"/>
+  <img src="./docs/images/logo_small.png" alt="MergeGuard" width="150"/>
 </p>
 
 
-[![CI](https://github.com/mvtavares/review-stack/workflows/CI/badge.svg)](https://github.com/mvtavares/review-stack/actions/workflows/ci.yml)
-[![Dependabot](https://img.shields.io/badge/dependabot-enabled-blue?logo=dependabot)](https://github.com/mvtavares/review-stack/blob/main/.github/dependabot.yml)
+[![CI](https://github.com/MergeGuard/mergeguard-app/workflows/CI/badge.svg)](https://github.com/MergeGuard/mergeguard-app/actions/workflows/ci.yml)
+[![Dependabot](https://img.shields.io/badge/dependabot-enabled-blue?logo=dependabot)](https://github.com/MergeGuard/mergeguard-app/blob/main/.github/dependabot.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 A GitHub App for configurable pull request review automation. Enforce dynamic review policies, auto-approve trusted updates, and streamline your team's merge workflow.
@@ -37,11 +37,11 @@ A GitHub App for configurable pull request review automation. Enforce dynamic re
 
 ### 1. Install the App
 
-[Install ReviewStack](https://github.com/apps/reviewstack) on your GitHub repository (coming soon)
+[Install MergeGuard](https://github.com/apps/mergeguard) on your GitHub repository (coming soon)
 
 ### 2. Create Configuration
 
-Add `.github/reviewstack.yml` to your repository:
+Add `.github/mergeguard.yml` to your repository:
 
 ```yaml
 rules:
@@ -67,7 +67,7 @@ rules:
 
 ### 3. That's It!
 
-ReviewStack will now automatically evaluate your pull requests and apply the configured rules.
+MergeGuard will now automatically evaluate your pull requests and apply the configured rules.
 
 ## Configuration Reference
 
@@ -190,9 +190,9 @@ Block PRs from merging until their dependencies are merged first:
 # In your PR description, use:
 # "Depends on #123" or "Blocked by #456" or "Requires #789"
 
-# ReviewStack will:
+# MergeGuard will:
 # - Detect the dependency automatically
-# - Block merge with: "ReviewStack: waiting for #123 to merge"
+# - Block merge with: "MergeGuard: waiting for #123 to merge"
 # - Show dependency status in PR comments
 # - Allow merge once dependency is merged
 
@@ -242,5 +242,5 @@ yarn validate:config
 
 ## Support
 
-- [Report an Issue](https://github.com/mvtavares/review-stack/issues)
-- [Discussions](https://github.com/mvtavares/review-stack/discussions)
+- [Report an Issue](https://github.com/MergeGuard/mergeguard-app/issues)
+- [Discussions](https://github.com/MergeGuard/mergeguard-app/discussions)
