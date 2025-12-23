@@ -5,16 +5,52 @@ import { buildPullRequestContext, createPullRequestIdentifier, PullRequestContex
 import { createCheckRun, createNoRulesCheck, CheckConclusion } from '../checks';
 import { GitHubClient } from '../client';
 import { PullRequestService } from '../../domain/pr-service';
+import { WebhookValidationService } from '../webhook-validation.service';
 
 /**
  * Handles pull request events and enforces review rules.
  */
-export async function handlePullRequest(context: Context<'pull_request'>): Promise<void> {
+export async function handlePullRequest(
+  context: Context<'pull_request'>,
+  validationService?: WebhookValidationService
+): Promise<void> {
   const pr = context.payload.pull_request;
   const prIdentifier = createPullRequestIdentifier(context);
 
   context.log.info(prIdentifier, 'Processing pull request event');
   logPullRequestDetails(context, prIdentifier);
+
+  // Track PR evaluation if database is configured
+  // Note: Organization validation already happened in withOrgValidation wrapper
+  if (validationService) {
+    const org = await validationService.getOrganization(context.payload.repository.owner.id);
+    
+    if (!org) {
+      // Should never happen since withOrgValidation already checked, but safety check
+      context.log.error(
+        { org_id: context.payload.repository.owner.id },
+        'Organization not found after validation - this should not happen'
+      );
+      return;
+    }
+
+    const { pr: prRecord } = await validationService.track({
+      org_id: org.id,
+      github_repo_id: context.payload.repository.id,
+      repo_name: context.payload.repository.full_name,
+      repo_default_branch: context.payload.repository.default_branch,
+      pr_number: pr.number,
+    });
+
+    context.log.debug(
+      {
+        ...prIdentifier,
+        pr_id: prRecord.id,
+        first_seen: prRecord.first_seen_at,
+      },
+      'PR tracked in database'
+    );
+  }
 
   const config = await loadMergeGuardConfig(context);
 

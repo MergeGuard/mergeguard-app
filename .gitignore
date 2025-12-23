@@ -9,3 +9,6 @@ npm-debug.log*
 !.yarn/sdks
 !.yarn/versions
 yarn-error.log*
+
+# Database
+postgres_data/

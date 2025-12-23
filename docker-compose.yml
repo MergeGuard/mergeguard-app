@@ -1,0 +1,33 @@
+# MergeGuard Local Development - PostgreSQL
+#
+# Quick Start:
+#   1. Start: docker-compose up -d
+#   2. Connect: postgres://mergeguard:development@localhost:5432/mergeguard
+#   3. Stop: docker-compose down
+#   4. Reset: docker-compose down -v (removes all data)
+#
+# See docs/database.md for full documentation
+
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: mergeguard-postgres
+    environment:
+      POSTGRES_DB: mergeguard
+      POSTGRES_USER: mergeguard
+      POSTGRES_PASSWORD: development
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mergeguard"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+    driver: local

@@ -14,7 +14,7 @@ export default function mergeGuardApp(app: Probot): void {
   const config = configService.getResolvedConfig();
 
   // Initialize GitHub app
-  initializeGitHubApp(app);
+  initializeGitHubApp(app, configService);
 
   // Initialize Slack integration (runs on separate port)
   initializeSlack(app, configService).then((slackApp) => {
