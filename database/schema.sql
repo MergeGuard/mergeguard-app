@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS organizations (
   github_org_id      BIGINT NOT NULL UNIQUE,
   github_org_login   TEXT NOT NULL,
   status             TEXT NOT NULL CHECK (status IN ('active', 'suspended', 'canceled')),
+  plan               TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'starter', 'pro')),
   created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -27,6 +28,7 @@ COMMENT ON TABLE organizations IS 'GitHub organizations using MergeGuard (extern
 COMMENT ON COLUMN organizations.github_org_id IS 'GitHub organization ID from API';
 COMMENT ON COLUMN organizations.github_org_login IS 'GitHub organization login/username';
 COMMENT ON COLUMN organizations.status IS 'Organization status: active, suspended, or canceled';
+COMMENT ON COLUMN organizations.plan IS 'Subscription plan: free, starter, or pro';
 
 -- ============================================================================
 -- REPOSITORIES

@@ -1,11 +1,11 @@
-import { DatabaseClient } from './db-client';
+import { DatabaseClient } from '../github/db-client';
 import { Logger } from '../logger';
-import { OrganizationRepository } from './repositories/organization.repository';
-import { RepositoryRepository } from './repositories/repository.repository';
-import { PrRepository } from './repositories/pr.repository';
-import type { Organization } from './repositories/organization.repository';
-import type { Repository } from './repositories/repository.repository';
-import type { Pr } from './repositories/pr.repository';
+import { OrganizationRepository } from '../github/repositories/organization.repository';
+import { RepositoryRepository } from '../github/repositories/repository.repository';
+import { PrRepository } from '../github/repositories/pr.repository';
+import type { Organization } from '../github/repositories/organization.repository';
+import type { Repository } from '../github/repositories/repository.repository';
+import type { Pr } from '../github/repositories/pr.repository';
 
 /**
  * Input for tracking a PR (after organization validation)

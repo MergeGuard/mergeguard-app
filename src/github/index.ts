@@ -2,7 +2,7 @@ import { Probot, Context } from 'probot';
 import { handlePullRequest } from './handlers/pull-request';
 import { handlePullRequestClosed } from './handlers/pr-closed';
 import { createDatabaseClient, DatabaseClient } from './db-client';
-import { WebhookValidationService } from './webhook-validation.service';
+import { WebhookValidationService } from '../domain/webhook-validation.service';
 import { ConfigService } from '../app-config';
 
 /**

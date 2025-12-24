@@ -5,7 +5,7 @@ import { buildPullRequestContext, createPullRequestIdentifier, PullRequestContex
 import { createCheckRun, createNoRulesCheck, CheckConclusion } from '../checks';
 import { GitHubClient } from '../client';
 import { PullRequestService } from '../../domain/pr-service';
-import { WebhookValidationService } from '../webhook-validation.service';
+import { WebhookValidationService } from '../../domain/webhook-validation.service';
 
 /**
  * Handles pull request events and enforces review rules.
@@ -31,6 +31,26 @@ export async function handlePullRequest(
         { org_id: context.payload.repository.owner.id },
         'Organization not found after validation - this should not happen'
       );
+      return;
+    }
+
+    // Check if free plan is trying to use private repository
+    if (org.plan === "free" && context.payload.repository.private) {
+      context.log.info(
+        { ...prIdentifier, plan: org.plan, private: true },
+        'Free plan attempted to use private repository'
+      );
+
+      // Post upgrade message (only once per PR)
+      const githubClient = new GitHubClient(context.octokit, context.log);
+      const prService = new PullRequestService(githubClient, context.log);
+      await prService.postUpgradeMessageIfNeeded(
+        context.payload.repository.owner.login,
+        context.payload.repository.name,
+        pr.number,
+        prIdentifier
+      );
+
       return;
     }
 
@@ -119,7 +139,7 @@ export async function handlePullRequest(
 
   // Execute actions only when all requirements are satisfied
   if (conclusion === 'success') {
-    await executeActions(context, matchedRules, prIdentifier, githubClient, prService, checkStatus, prContext);
+    await executeActions(context, matchedRules, prIdentifier, prService, checkStatus, prContext);
   }
 
   context.log.info(
@@ -141,7 +161,6 @@ async function executeActions(
   context: Context<'pull_request'>,
   matchedRules: RuleEvaluation[],
   prIdentifier: { repo: string; pull_number: number; action: string },
-  githubClient: GitHubClient,
   prService: PullRequestService,
   checkStatus: { passing: number; total: number; checks: any[] },
   prContext: PullRequestContext,

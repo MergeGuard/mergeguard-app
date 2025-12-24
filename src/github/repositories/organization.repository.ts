@@ -9,6 +9,7 @@ export interface Organization {
   github_org_id: number;
   github_org_login: string;
   status: 'active' | 'suspended' | 'canceled';
+  plan: 'free' | 'starter' | 'pro';
   created_at: Date;
 }
 
@@ -41,7 +42,7 @@ export class OrganizationRepository {
     this.logger.debug({ githubOrgId }, 'Finding organization by GitHub ID');
 
     return this.db.oneOrNone<Organization>(
-      `SELECT id, github_org_id, github_org_login, status, created_at
+      `SELECT id, github_org_id, github_org_login, status, plan, created_at
        FROM organizations
        WHERE github_org_id = $1`,
       [githubOrgId]
@@ -55,7 +56,7 @@ export class OrganizationRepository {
     this.logger.debug({ login }, 'Finding organization by login');
 
     return this.db.oneOrNone<Organization>(
-      `SELECT id, github_org_id, github_org_login, status, created_at
+      `SELECT id, github_org_id, github_org_login, status, plan, created_at
        FROM organizations
        WHERE github_org_login = $1`,
       [login]
@@ -69,7 +70,7 @@ export class OrganizationRepository {
     this.logger.debug({ id }, 'Finding organization by ID');
 
     return this.db.oneOrNone<Organization>(
-      `SELECT id, github_org_id, github_org_login, status, created_at
+      `SELECT id, github_org_id, github_org_login, status, plan, created_at
        FROM organizations
        WHERE id = $1`,
       [id]
@@ -83,7 +84,7 @@ export class OrganizationRepository {
     this.logger.debug('Finding all active organizations');
 
     return this.db.query<Organization>(
-      `SELECT id, github_org_id, github_org_login, status, created_at
+      `SELECT id, github_org_id, github_org_login, status, plan, created_at
        FROM organizations
        WHERE status = 'active'
        ORDER BY github_org_login`
@@ -97,7 +98,7 @@ export class OrganizationRepository {
     this.logger.debug('Finding all organizations');
 
     return this.db.query<Organization>(
-      `SELECT id, github_org_id, github_org_login, status, created_at
+      `SELECT id, github_org_id, github_org_login, status, plan, created_at
        FROM organizations
        ORDER BY github_org_login`
     );
