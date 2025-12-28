@@ -114,5 +114,5 @@ jobs:
       - name: Deploy the app
         uses: digitalocean/app_action/deploy@v2
         with:
-          spec: .do/app.yaml
+          app_spec_location: .do/app.yaml
           token: ${{ secrets.DIGITAL_OCEAN_ACCESS_TOKEN }}
