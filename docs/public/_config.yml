@@ -3,6 +3,12 @@ description: Smart, policy-driven pull request automation for GitHub
 baseurl: ""
 url: "https://docs.mergeguard.dev"
 
+# Favicons
+favicon:
+  ico: /images/favicon.ico
+  png16: /images/favicon-16x16.png
+  png32: /images/favicon-32x32.png
+
 # No remote theme - using custom layouts
 plugins:
   - jekyll-seo-tag

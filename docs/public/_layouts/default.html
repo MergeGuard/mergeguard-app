@@ -6,6 +6,11 @@
   <title>{% if page.title %}{{ page.title }} | {% endif %}{{ site.title }}</title>
   <meta name="description" content="{{ page.description | default: site.description }}">
   <link rel="stylesheet" href="{{ '/assets/css/main.css' | relative_url }}">
+  {% if site.favicon %}
+  <link rel="icon" href="{{ site.favicon.ico | relative_url }}" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ site.favicon.png32 | relative_url }}">
+  <link rel="icon" type="image/png" sizes="16x16" href="{{ site.favicon.png16 | relative_url }}">
+  {% endif %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
