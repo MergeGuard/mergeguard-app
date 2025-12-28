@@ -94,7 +94,7 @@ jobs:
         run: yarn build
 
   deploy:
-    needs: build
+    needs: [build, test]
     if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     environment: prod
     runs-on: ubuntu-latest
@@ -111,10 +111,6 @@ jobs:
         run: |
           mkdir -p .do
           doctl apps spec get "$APP_ID" > .do/app.yaml
-      - name: Patch ingress authority host
-        run: |
-          # Ensure ingress authority uses exact host to satisfy DO validation
-          yq -i '(.ingress.rules[].match.authority.exact // "") |= ( . == "" or . == null ? "api.mergeguard.dev" : . )' .do/app.yaml
       - name: Deploy the app
         uses: digitalocean/app_action/deploy@v2
         with:
