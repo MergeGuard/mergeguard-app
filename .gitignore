@@ -12,3 +12,8 @@ yarn-error.log*
 
 # Database
 postgres_data/
+# Jekyll
+docs/public/_site/
+docs/public/.jekyll-cache/
+docs/public/.jekyll-metadata
+docs/public/.sass-cache/
