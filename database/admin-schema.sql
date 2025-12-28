@@ -63,6 +63,12 @@ COMMENT ON COLUMN plans.billing_interval IS 'Billing frequency: monthly or yearl
 COMMENT ON COLUMN plans.is_active IS 'Whether this plan is currently available for new subscriptions';
 COMMENT ON COLUMN plans.created_at IS 'Timestamp when plan was created';
 
+INSERT INTO admin.plans (code, name, pr_limit, price_cents, currency, billing_interval, is_active)
+VALUES 
+  ('free', 'Free Plan', 999, 0, 'USD', 'monthly', true),
+  ('teams', 'Teams Plan', 500, 3900, 'USD', 'monthly', true),
+  ('business', 'Business Plan', 1500, 9900, 'USD', 'monthly', true);
+
 -- ============================================================================
 -- SUBSCRIPTIONS
 -- ============================================================================

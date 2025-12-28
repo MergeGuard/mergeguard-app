@@ -24,7 +24,7 @@ SELECT
   o.github_org_id,
   o.github_org_login,
   o.status,
-  COALESCE(p.code, 'free') AS plan,
+  p.code AS plan,
   o.created_at
 FROM 
   admin.organizations o
