@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./docs/images/logo_compressed.jpeg" alt="MergeGuard" />
+  <img src="./docs/public/images/logo_compressed.jpeg" alt="MergeGuard" />
 </p>
 
 
@@ -46,167 +46,91 @@ Add `.github/mergeguard.yml` to your repository:
 ```yaml
 rules:
   - name: "Small changes"
-    description: "Fast-track small changes"
     if:
       maxLocChanged: 10
-      excludePaths:
-        - "infra/**"
     action:
       autoApprove: true
 
-  - name: "Dependabot patches"
-    description: "Auto-approve patch updates"
+  - name: "Infrastructure changes"
     if:
-      author: "dependabot[bot]"
-      semverLevel: ["patch", "minor"]
-    action:
-      autoApprove: true
-      autoMerge: true
-      mergeMethod: "squash"
+      paths: ["infra/**"]
+    require:
+      approvals: 2
+      teams: ["platform-team"]
 ```
 
-### 3. That's It!
+### 3. Learn More
 
-MergeGuard will now automatically evaluate your pull requests and apply the configured rules.
+📚 **[Full Documentation](https://mergeguard.github.io/mergeguard-app/)** - Complete guides, examples, and feature documentation
 
-## Configuration Reference
+## Key Concepts
 
-### Rule Structure
+MergeGuard uses **rules** to define when and how PRs should be approved or merged:
 
-```yaml
-rules:
-  - name: "Rule name"           # Required
-    description: "Description"  # Optional
-    priority: 10                # Optional: Lower number = higher priority (default: 100)
-    if: { ... }                 # Optional: Conditions
-    require: { ... }            # Optional: Requirements
-    action: { ... }             # Optional: Actions
-```
+- **Conditions** (`if`) - When does this rule apply? (file paths, PR size, author, labels)
+- **Requirements** (`require`) - What must be satisfied? (approvals, teams, checks)
+- **Actions** (`action`) - What should happen automatically? (auto-approve, auto-merge)
+- **Priority** - Which rule wins when multiple match? (lower number = higher priority)
 
-### Conditions (`if`)
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `maxLocChanged` | number | Maximum lines of code changed |
-| `paths` | string[] | Glob patterns for files to include |
-| `excludePaths` | string[] | Glob patterns for files to exclude |
-| `author` | string | GitHub username (e.g., `"dependabot[bot]"`) |
-| `semverLevel` | string \| string[] | `"patch"`, `"minor"`, `"major"`, or array |
-| `labels` | string[] | Required PR labels |
-
-### Requirements (`require`)
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `approvals` | number | Number of required approvals |
-| `teams` | string[] | Teams that must approve (at least one member from each team) |
-| `users` | string[] | Users that must approve (all listed users must approve) |
-| `checks` | string[] | GitHub check runs that must pass (enables context-aware conditional checks) |
-
-### Actions (`action`)
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `autoApprove` | boolean | Auto-approve when rule matches |
-| `autoMerge` | boolean | Auto-merge when requirements met |
-| `mergeMethod` | string | `"merge"`, `"squash"`, or `"rebase"` |
-
-## Examples
-
-### Small Changes Fast-Track
+### Example: Conditional Approvals
 
 ```yaml
-- name: "Small changes"
+- name: "Critical infrastructure"
   if:
-    maxLocChanged: 5
-    excludePaths:
-      - "infra/**"
-      - "secrets/**"
-  action:
-    autoApprove: true
-```
-
-### Critical Infrastructure Changes
-
-```yaml
-- name: "Infrastructure changes"
-  if:
-    paths:
-      - "infra/**"
-      - ".github/workflows/**"
+    paths: ["infra/**", ".github/workflows/**"]
   require:
     approvals: 2
-    teams:
-      - "platform-team"
+    teams: ["platform-team", "security-team"]
 ```
 
-### Dependabot Auto-Merge
+### Example: Context-Aware Checks (Reduce CI Costs)
 
 ```yaml
-- name: "Dependabot updates"
+- name: "Backend changes need E2E tests"
+  if:
+    paths: ["src/backend/**"]
+  require:
+    checks: ["unit-tests", "e2e-tests"]  # Only required for backend
+
+- name: "Docs changes skip tests"
+  if:
+    paths: ["docs/**"]
+    excludePaths: ["src/**"]
+  require:
+    approvals: 1
+    # No checks = CI cost savings!
+```
+
+### Example: Auto-Merge Dependabot
+
+```yaml
+- name: "Dependabot patches"
   if:
     author: "dependabot[bot]"
     semverLevel: ["patch", "minor"]
   require:
-    checks:
-      - "security-scan"  # Still require security scan
+    checks: ["security-scan"]
   action:
     autoApprove: true
     autoMerge: true
     mergeMethod: "squash"
 ```
 
-### Context-Aware Conditional Checks
-
-Only require expensive tests when needed to reduce CI costs:
-
-```yaml
-- name: "Backend changes need E2E tests"
-  if:
-    paths:
-      - "src/backend/**"
-      - "src/api/**"
-  require:
-    approvals: 1
-    checks:
-      - "unit-tests"
-      - "integration-tests"
-      - "e2e-tests"  # Expensive - only run for backend changes
-
-- name: "Documentation changes"
-  if:
-    paths: ["docs/**"]
-    excludePaths: ["src/**"]
-  require:
-    approvals: 1
-    # No checks required for docs - saves CI resources!
-```
-
-### Pull Request Dependencies
-
-Block PRs from merging until their dependencies are merged first:
-
-```yaml
-# In your PR description, use:
-# "Depends on #123" or "Blocked by #456" or "Requires #789"
-
-# MergeGuard will:
-# - Detect the dependency automatically
-# - Block merge with: "MergeGuard: waiting for #123 to merge"
-# - Show dependency status in PR comments
-# - Allow merge once dependency is merged
-
-# Also works with stacked PRs (base branch detection)
-```
+**📚 [See all features and complete configuration guide →](https://mergeguard.github.io/mergeguard-app/)**
 
 ## Documentation
 
-- **[Configuration Guide](docs/configuration-guide.md)** - App configuration (config.yml and environment variables)
-- **[Rule Configuration](docs/configuration.md)** - PR review rules with examples
-- **[Slack Integration](docs/slack-integration.md)** - Multi-tenant Slack setup
-- [Vision & Roadmap](docs/vision.md) - Long-term goals and planned features
-- [Architecture](docs/architecture.md) - Code structure and design
-- [Configuration Schema](schema/README.md) - JSON Schema reference and validation
+**For Users:**
+- 📚 **[Full Documentation](https://mergeguard.github.io/mergeguard-app/)** - Complete feature guides and examples
+- 🚀 [Quickstart](https://mergeguard.github.io/mergeguard-app/quickstart) - Get started in 5 minutes
+- 💡 [Why MergeGuard?](https://mergeguard.github.io/mergeguard-app/why) - Problems we solve
+- ✨ [Features](https://mergeguard.github.io/mergeguard-app/features) - All capabilities
+
+**For Developers/Contributors:**
+- [Architecture](docs/architecture.md) - Code structure and design decisions
+- [Configuration Guide](docs/configuration-guide.md) - App deployment config
+- [Slack Integration](docs/slack-integration.md) - Multi-tenant Slack setup
+- [Schema Reference](schema/README.md) - JSON Schema validation
 - [Contributing](CONTRIBUTING.md) - Development setup and guidelines
 
 ## Development
