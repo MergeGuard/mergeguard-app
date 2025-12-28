@@ -1,0 +1,32 @@
+name: CD
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install doctl
+        uses: digitalocean/action-doctl@v2
+        with:
+          token: ${{ secrets.DIGITAL_OCEAN_ACCESS_TOKEN }}
+
+      - name: Fetch app spec
+        env:
+          APP_ID: ${{ secrets.DIGITAL_OCEAN_APP_ID }}
+        run: |
+          mkdir -p .do
+          doctl apps spec get "$APP_ID" > .do/app.yaml
+
+      - name: Deploy the app
+        uses: digitalocean/app_action/deploy@v2
+        with:
+          app_spec_location: .do/app.yaml
+          token: ${{ secrets.DIGITAL_OCEAN_ACCESS_TOKEN }}
