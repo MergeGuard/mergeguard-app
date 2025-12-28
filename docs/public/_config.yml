@@ -1,7 +1,7 @@
 title: MergeGuard
 description: Smart, policy-driven pull request automation for GitHub
-baseurl: "/mergeguard-app"
-url: "https://mergeguard.github.io"
+baseurl: ""
+url: "https://docs.mergeguard.dev"
 
 # No remote theme - using custom layouts
 plugins:
