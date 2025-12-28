@@ -1,0 +1,36 @@
+title: MergeGuard
+description: Smart, policy-driven pull request automation for GitHub
+baseurl: ""
+url: "https://mergeguard.github.io"
+
+# No remote theme - using custom layouts
+plugins:
+  - jekyll-seo-tag
+
+# Markdown
+markdown: kramdown
+kramdown:
+  input: GFM
+  syntax_highlighter: rouge
+
+# Navigation
+navigation:
+  - title: Why?
+    url: /why
+  - title: Quickstart
+    url: /quickstart
+  - title: Features
+    url: /features
+    submenu:
+      - title: Conditional Approvals
+        url: /features/conditional-approvals
+      - title: Context-Aware Checks
+        url: /features/context-aware-checks
+      - title: Auto-Approval & Auto-Merge
+        url: /features/auto-approval-merge
+      - title: PR Dependencies
+        url: /features/pr-dependencies
+      - title: Priority-Based Rules
+        url: /features/priority-rules
+  - title: Billing
+    url: /billing
