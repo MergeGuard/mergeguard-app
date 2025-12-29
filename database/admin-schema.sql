@@ -65,9 +65,9 @@ COMMENT ON COLUMN plans.created_at IS 'Timestamp when plan was created';
 
 INSERT INTO admin.plans (code, name, pr_limit, price_cents, currency, billing_interval, is_active)
 VALUES 
-  ('free', 'Free Plan', 999, 0, 'USD', 'monthly', true),
-  ('teams', 'Teams Plan', 500, 3900, 'USD', 'monthly', true),
-  ('business', 'Business Plan', 1500, 9900, 'USD', 'monthly', true);
+  ('free', 'Free Plan', 50, 0, 'USD', 'monthly', true),
+  ('teams', 'Teams Plan', 500, 1900, 'USD', 'monthly', true),
+  ('business', 'Business Plan', 3000, 7900, 'USD', 'monthly', true);
 
 -- ============================================================================
 -- SUBSCRIPTIONS
