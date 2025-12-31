@@ -183,4 +183,4 @@ rules:
 
 - [Quickstart Guide]({{ '/quickstart' | relative_url }}) - Get started with basic setup
 - [Why MergeGuard?]({{ '/why' | relative_url }}) - Understand the problem we solve
-- [Install MergeGuard](https://github.com/apps/mergeguard) - Add to your repository
+- [Install MergeGuard](https://github.com/apps/mergeguardbot) - Add to your repository

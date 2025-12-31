@@ -13,7 +13,7 @@ Get MergeGuard running in your repository in under 5 minutes.
 
 ## Step 1: Install the GitHub App
 
-1. Go to [MergeGuard on GitHub Marketplace](https://github.com/apps/mergeguard)
+1. Go to [MergeGuard on GitHub Marketplace](https://github.com/apps/mergeguardbot)
 2. Click "Install"
 3. Select the repositories you want to enable
 4. Authorize the app

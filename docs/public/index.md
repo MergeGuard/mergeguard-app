@@ -76,6 +76,6 @@ rules:
 
 ## Ready to Get Started?
 
-[Install MergeGuard](https://github.com/apps/mergeguard) on your GitHub repository and add a `.github/mergeguard.yml` file.
+[Install MergeGuard](https://github.com/apps/mergeguardbot) on your GitHub repository and add a `.github/mergeguard.yml` file.
 
 Need help? Check out the [Quickstart Guide]({{ '/quickstart' | relative_url }}) or browse the [Features]({{ '/features' | relative_url }}).
