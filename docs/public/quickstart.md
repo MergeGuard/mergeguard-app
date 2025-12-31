@@ -66,23 +66,93 @@ Collects information about the PR:
 - Semver level (for Dependabot PRs)
 - Dependencies (via `Depends on #123` syntax)
 
-### 3. Rules Are Evaluated
-Each rule's `if` conditions are checked against the PR context. All conditions must match (AND logic).
+### 3. Rule Evaluation Process
 
-### 4. Priority Selection
-If multiple rules match:
-- Only rules with the **highest priority** (lowest number) are enforced
-- Multiple rules with the same priority are **all enforced**
-- Default priority is `100`
+MergeGuard evaluates rules using a priority-based system:
 
-### 5. GitHub Check Run Created
+```
+┌─────────────────────────────────────────┐
+│  1. Evaluate ALL rules                  │
+│     ↓                                   │
+│     Check each rule's `if` conditions   │
+│     (all conditions must match = AND)   │
+└─────────────────────────────────────────┘
+                 ↓
+┌─────────────────────────────────────────┐
+│  2. Group matching rules by priority    │
+│     ↓                                   │
+│     Rule A (priority: 10) ✓ matched     │
+│     Rule B (priority: 50) ✓ matched     │
+│     Rule C (priority: 100) ✓ matched    │
+└─────────────────────────────────────────┘
+                 ↓
+┌─────────────────────────────────────────┐
+│  3. Select highest-priority group       │
+│     ↓                                   │
+│     Enforce: Rule A (priority 10)       │
+│     Ignore: Rules B & C (lower priority)│
+└─────────────────────────────────────────┘
+                 ↓
+┌─────────────────────────────────────────┐
+│  4. If multiple rules share top priority│
+│     ↓                                   │
+│     ALL rules in that group are enforced│
+│     (requirements are combined)         │
+└─────────────────────────────────────────┘
+                 ↓
+┌─────────────────────────────────────────┐
+│  5. GitHub Check Run shows decision     │
+│     ↓                                   │
+│     - Which rules matched & apply       │
+│     - Requirements that must be met     │
+│     - Current status                    │
+└─────────────────────────────────────────┘
+```
+
+**Key Points:**
+- **Lower number = higher priority** (priority `10` beats priority `100`)
+- Only the **highest-priority matching rules** are enforced
+- Multiple rules with the **same top priority** are all enforced together
+- Default priority is `100` if not specified
+- The readiness message reflects this final decision
+
+**Example:**
+
+```yaml
+rules:
+  - name: "Emergency hotfix"
+    priority: 10
+    if:
+      labels: ["hotfix"]
+    require:
+      approvals: 1
+
+  - name: "Infrastructure"
+    priority: 50
+    if:
+      paths: ["infra/**"]
+    require:
+      approvals: 2
+
+  - name: "Default"
+    priority: 100
+    require:
+      approvals: 2
+```
+
+If a PR has both `hotfix` label AND changes to `infra/**`:
+- ✅ Both "Emergency hotfix" (10) and "Infrastructure" (50) match
+- ✅ Only "Emergency hotfix" (10) is enforced (highest priority)
+- ❌ "Infrastructure" (50) and "Default" (100) are ignored
+
+### 4. GitHub Check Run Created
 MergeGuard creates/updates a Check Run showing:
-- Which rules matched
+- Which rules matched and are being enforced
 - What requirements are needed
 - Current approval status
 - Which checks must pass
 
-### 6. Actions Execute
+### 5. Actions Execute
 If configured:
 - `autoApprove`: MergeGuard leaves an approval
 - `autoMerge`: When requirements are met, PR is merged
