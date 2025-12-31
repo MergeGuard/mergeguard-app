@@ -5,7 +5,7 @@
 
 [![CI](https://github.com/MergeGuard/mergeguard-app/workflows/CI/badge.svg)](https://github.com/MergeGuard/mergeguard-app/actions/workflows/ci.yml)
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-blue?logo=dependabot)](https://github.com/MergeGuard/mergeguard-app/blob/main/.github/dependabot.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
 A GitHub App for configurable pull request review automation. Enforce dynamic review policies, auto-approve trusted updates, and streamline your team's merge workflow.
 
@@ -37,7 +37,7 @@ A GitHub App for configurable pull request review automation. Enforce dynamic re
 
 ### 1. Install the App
 
-[Install MergeGuard](https://github.com/apps/mergeguard) on your GitHub repository (coming soon)
+[Install MergeGuard](https://github.com/apps/mergeguardbot) on your GitHub repository (coming soon)
 
 ### 2. Create Configuration
 

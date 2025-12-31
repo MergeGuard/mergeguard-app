@@ -28,6 +28,14 @@ export interface SlackConfig {
 }
 
 /**
+ * Database configuration
+ */
+export interface DatabaseConfig {
+  connection_string?: string;
+  max_connections?: number;
+}
+
+/**
  * Application-wide configuration
  */
 export interface AppConfig {
@@ -40,6 +48,7 @@ export interface AppConfig {
 export interface Config {
   github?: GitHubConfig;
   slack?: SlackConfig;
+  database?: DatabaseConfig;
   app?: AppConfig;
 }
 
@@ -54,6 +63,10 @@ export interface ResolvedConfig {
   slack: {
     port: number;
     workspaces: Map<string, number>; // workspace_id -> installation_id
+  };
+  database?: {
+    connectionString: string;
+    maxConnections: number;
   };
   app: {
     logLevel: string;
@@ -119,6 +132,23 @@ export class ConfigService {
     // App configuration
     const logLevel = process.env.LOG_LEVEL || this.config.app?.log_level || 'info';
 
+    // Database configuration (optional)
+    let database: ResolvedConfig['database'] = undefined;
+    const dbConnectionString =
+      process.env.DATABASE_URL || this.config.database?.connection_string;
+    
+    if (dbConnectionString) {
+      const maxConnections =
+        this.getEnvNumber('DATABASE_MAX_CONNECTIONS') ||
+        this.config.database?.max_connections ||
+        10;
+
+      database = {
+        connectionString: dbConnectionString,
+        maxConnections,
+      };
+    }
+
     const resolved: ResolvedConfig = {
       github: {
         appId,
@@ -128,6 +158,7 @@ export class ConfigService {
         port: slackPort,
         workspaces,
       },
+      database,
       app: {
         logLevel,
       },
@@ -137,6 +168,7 @@ export class ConfigService {
       {
         github: { appId: resolved.github.appId, port: resolved.github.port },
         slack: { port: resolved.slack.port, workspaceCount: resolved.slack.workspaces.size },
+        database: resolved.database ? { enabled: true, maxConnections: resolved.database.maxConnections } : { enabled: false },
         app: { logLevel: resolved.app.logLevel },
       },
       'Configuration resolved'

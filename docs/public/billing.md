@@ -25,7 +25,7 @@ Perfect for open-source projects and small teams getting started.
 - ✅ All features
 - ✅ Community support
 
-[Get Started Free](https://github.com/apps/mergeguard)
+[Get Started Free](https://github.com/apps/mergeguardbot)
 
 ---
 
@@ -124,7 +124,7 @@ Need help choosing the right plan?
 
 ## Ready to Get Started?
 
-[Install MergeGuard](https://github.com/apps/mergeguardbot) and start with the Free tier today. Upgrade anytime as your team grows.
+[Install MergeGuard](https://github.com/apps/mergeguardbotbot) and start with the Free tier today. Upgrade anytime as your team grows.
 
 ---
 
