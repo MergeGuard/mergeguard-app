@@ -28,8 +28,6 @@ navigation:
         url: /why#the-problem
       - title: MergeGuard Solution
         url: /why#the-mergeguard-solution
-      - title: vs GitHub Native
-        url: /why#why-not-just-use-github-native
       - title: How It Works
         url: /why#how-it-works
       - title: Key Benefits
@@ -41,16 +39,12 @@ navigation:
     submenu:
       - title: Install GitHub App
         url: /quickstart#step-1-install-the-github-app
-      - title: Create Config
-        url: /quickstart#step-2-create-configuration-file
       - title: Understanding the Flow
         url: /quickstart#understanding-the-flow
       - title: Rule Structure
         url: /quickstart#rule-structure-basics
       - title: Starter Configurations
         url: /quickstart#common-starter-configurations
-      - title: Validation
-        url: /quickstart#validation
   - title: Features
     url: /features
     submenu:

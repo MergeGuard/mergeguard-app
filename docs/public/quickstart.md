@@ -292,25 +292,6 @@ rules:
 
 ---
 
-## Validation
-
-Before pushing your config, validate it locally:
-
-```bash
-yarn validate:config
-```
-
-For IDE validation, add this to the top of your YAML file:
-
-```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/MergeGuard/mergeguard-app/main/schema/mergeguard.schema.json
-
-rules:
-  - name: "..."
-```
-
----
-
 ## What Happens When...
 
 ### A Rule Matches
