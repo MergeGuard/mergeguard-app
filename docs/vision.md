@@ -96,25 +96,32 @@ Tip: Use /mergeguard reassign #3412 to rotate this PR to the next reviewer.
 - Expertise-based routing (file history analysis)
 - Respect timezone and working hours
 
-#### 4. **Enhanced PR Comments**
+#### 4. **Dry-run / Policy Linter**
 
-- Dynamic merge readiness checklists
-- Real-time requirement updates in PR comments
-- Clear explanation of which rules matched and why
-- Visual progress indicators
 
-**Example:**
-```markdown
-### MergeGuard – Merge readiness
+- Config validation
+- Rule testing
 
-- [x] All required checks passed (CI, security, lint)
-- [x] Rule: "Small change – fast path" matched
-- [ ] Approvals from OWNERS (1/2)
-  - [x] @alice
-  - [ ] @bob
+Introduce a policy linter + simulator:
 
-Once all items are checked, this PR becomes mergeable according to your team policy.
 ```
+mergeguard lint
+mergeguard simulate --pr 123
+```
+
+Outputs:
+
+```
+Rule matched: infra-critical
+Would require:
+• 2 approvals
+• terraform-plan
+• security-scan
+```
+
+- Encourages adoption in large orgs
+- Enables PR-based policy changes
+- Prevents broken enforcement configs
 
 #### 5. **On-Premise / Self-Hosted Deployment**
 
@@ -130,6 +137,23 @@ Once all items are checked, this PR becomes mergeable according to your team pol
 - Cross-repository policy inheritance
 - Policy versioning and rollback capabilities
 - What-if policy testing (preview rule changes before applying)
+
+#### 7. **Negative Conditions (Explicit Exclusions)**
+
+Mergeable allows exclude.
+
+MergeGuard should formalize negative logic as first-class, e.g.:
+
+```
+if:
+  paths: ["**"]
+  not:
+    paths: ["docs/**"]
+```
+
+- Why this matters:
+
+Clear intent - Prevents subtle rule overlap bugs & Improves long-term maintainability
 
 ---
 
