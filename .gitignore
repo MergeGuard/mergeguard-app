@@ -10,6 +10,8 @@ npm-debug.log*
 !.yarn/versions
 yarn-error.log*
 
+# Database
+postgres_data/
 # Jekyll
 docs/public/_site/
 docs/public/.jekyll-cache/

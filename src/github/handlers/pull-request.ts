@@ -5,16 +5,72 @@ import { buildPullRequestContext, createPullRequestIdentifier, PullRequestContex
 import { createCheckRun, createNoRulesCheck, CheckConclusion } from '../checks';
 import { GitHubClient } from '../client';
 import { PullRequestService } from '../../domain/pr-service';
+import { WebhookValidationService } from '../../domain/webhook-validation.service';
 
 /**
  * Handles pull request events and enforces review rules.
  */
-export async function handlePullRequest(context: Context<'pull_request'>): Promise<void> {
+export async function handlePullRequest(
+  context: Context<'pull_request'>,
+  validationService?: WebhookValidationService
+): Promise<void> {
   const pr = context.payload.pull_request;
   const prIdentifier = createPullRequestIdentifier(context);
 
   context.log.info(prIdentifier, 'Processing pull request event');
   logPullRequestDetails(context, prIdentifier);
+
+  // Track PR evaluation if database is configured
+  // Note: Organization validation already happened in withOrgValidation wrapper
+  if (validationService) {
+    const org = await validationService.getOrganization(context.payload.repository.owner.id);
+    
+    if (!org) {
+      // Should never happen since withOrgValidation already checked, but safety check
+      context.log.error(
+        { org_id: context.payload.repository.owner.id },
+        'Organization not found after validation - this should not happen'
+      );
+      return;
+    }
+
+    // Check if free plan is trying to use private repository
+    if (org.plan === "free" && context.payload.repository.private) {
+      context.log.info(
+        { ...prIdentifier, plan: org.plan, private: true },
+        'Free plan attempted to use private repository'
+      );
+
+      // Post upgrade message (only once per PR)
+      const githubClient = new GitHubClient(context.octokit, context.log);
+      const prService = new PullRequestService(githubClient, context.log);
+      await prService.postUpgradeMessageIfNeeded(
+        context.payload.repository.owner.login,
+        context.payload.repository.name,
+        pr.number,
+        prIdentifier
+      );
+
+      return;
+    }
+
+    const { pr: prRecord } = await validationService.track({
+      org_id: org.id,
+      github_repo_id: context.payload.repository.id,
+      repo_name: context.payload.repository.full_name,
+      repo_default_branch: context.payload.repository.default_branch,
+      pr_number: pr.number,
+    });
+
+    context.log.debug(
+      {
+        ...prIdentifier,
+        pr_id: prRecord.id,
+        first_seen: prRecord.first_seen_at,
+      },
+      'PR tracked in database'
+    );
+  }
 
   const config = await loadMergeGuardConfig(context);
 
@@ -83,7 +139,7 @@ export async function handlePullRequest(context: Context<'pull_request'>): Promi
 
   // Execute actions only when all requirements are satisfied
   if (conclusion === 'success') {
-    await executeActions(context, matchedRules, prIdentifier, githubClient, prService, checkStatus, prContext);
+    await executeActions(context, matchedRules, prIdentifier, prService, checkStatus, prContext);
   }
 
   context.log.info(
@@ -105,7 +161,6 @@ async function executeActions(
   context: Context<'pull_request'>,
   matchedRules: RuleEvaluation[],
   prIdentifier: { repo: string; pull_number: number; action: string },
-  githubClient: GitHubClient,
   prService: PullRequestService,
   checkStatus: { passing: number; total: number; checks: any[] },
   prContext: PullRequestContext,

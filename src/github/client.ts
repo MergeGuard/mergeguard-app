@@ -384,6 +384,72 @@ export class GitHubClient {
   }
 
   /**
+   * Find an existing MergeGuard upgrade comment on a PR.
+   * Looks for comments with the MergeGuard upgrade marker.
+   */
+  async findMergeGuardUpgradeComment(
+    owner: string,
+    repo: string,
+    issue_number: number,
+  ): Promise<number | null> {
+    try {
+      const { data: comments } = await this.octokit.rest.issues.listComments({
+        owner,
+        repo,
+        issue_number,
+      });
+
+      const upgradeComment = comments.find(
+        (comment) => comment.body?.includes('<!-- mergeguard-upgrade-required -->'),
+      );
+
+      return upgradeComment?.id ?? null;
+    } catch (error) {
+      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to find MergeGuard upgrade comment');
+      return null;
+    }
+  }
+
+  /**
+   * Post an upgrade message to a PR if not already posted.
+   * Returns true if the message was posted, false if it already existed.
+   */
+  async postUpgradeMessageIfNeeded(
+    owner: string,
+    repo: string,
+    issue_number: number,
+  ): Promise<boolean> {
+    try {
+      // Check if upgrade message already exists
+      const existingCommentId = await this.findMergeGuardUpgradeComment(owner, repo, issue_number);
+      
+      if (existingCommentId) {
+        this.logger?.debug({ owner, repo, issue_number }, 'Upgrade message already exists');
+        return false;
+      }
+
+      // Post the upgrade message
+      const body = `<!-- mergeguard-upgrade-required -->
+❌ **Your current MergeGuard subscription does not run on private repositories.**
+
+Please upgrade your plan to enable checks on this repository.`;
+
+      await this.octokit.rest.issues.createComment({
+        owner,
+        repo,
+        issue_number,
+        body,
+      });
+
+      this.logger?.info({ owner, repo, issue_number }, 'Posted upgrade message');
+      return true;
+    } catch (error) {
+      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to post upgrade message');
+      return false;
+    }
+  }
+
+  /**
    * Create a new comment on a PR.
    */
   async createComment(

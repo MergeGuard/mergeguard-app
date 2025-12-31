@@ -313,4 +313,27 @@ export class PullRequestService {
     section += '\n';
     return section;
   }
+
+  /**
+   * Post an upgrade message to a PR if the organization's plan doesn't support the repository type.
+   * Returns true if the message was posted, false if it already existed.
+   */
+  async postUpgradeMessageIfNeeded(
+    owner: string,
+    repo: string,
+    pull_number: number,
+    prIdentifier: PullRequestIdentifier,
+  ): Promise<boolean> {
+    this.logger.info({ ...prIdentifier }, 'Posting upgrade message for private repository on free plan');
+
+    const result = await this.githubClient.postUpgradeMessageIfNeeded(owner, repo, pull_number);
+
+    if (result) {
+      this.logger.info({ ...prIdentifier }, 'Upgrade message posted successfully');
+    } else {
+      this.logger.debug({ ...prIdentifier }, 'Upgrade message already exists');
+    }
+
+    return result;
+  }
 }

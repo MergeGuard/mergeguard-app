@@ -26,6 +26,14 @@ slack:
     # - workspace_id: T0YYYYYYYYY
     #   github_installation_id: 87654321
 
+database:
+  # PostgreSQL connection string (can also be set via DATABASE_URL env var)
+  # For local development with docker-compose: postgres://mergeguard:development@localhost:5432/mergeguard
+  # connection_string: postgres://user:password@host:port/database
+  
+  # Maximum number of connections in the pool (can also be set via DATABASE_MAX_CONNECTIONS env var)
+  # max_connections: 10
+
 app:
   # Log level: trace, debug, info, warn, error, fatal (can also be set via LOG_LEVEL env var)
   log_level: info
