@@ -74,8 +74,8 @@ VALUES
   ('pro', 'Pro Plan', 1000, 9900, 'USD', 'monthly', true);
 
 -- Example: Add test organization
-INSERT INTO admin.organizations (github_org_id, github_org_login, status)
-VALUES (12345, 'test-org', 'active');
+INSERT INTO admin.organizations (github_org_id, github_org_login)
+VALUES (12345, 'test-org');
 
 -- Query the public view (should show 'free' as plan)
 SELECT * FROM public.organizations;
@@ -144,8 +144,8 @@ Admin systems work directly with `admin.*` tables:
 
 ```sql
 -- Create new organization
-INSERT INTO admin.organizations (github_org_id, github_org_login, status)
-VALUES (67890, 'acme-corp', 'trialing');
+INSERT INTO admin.organizations (github_org_id, github_org_login)
+VALUES (67890, 'acme-corp');
 
 -- Assign subscription
 INSERT INTO admin.subscriptions (org_id, plan_id, status, started_at)
@@ -188,8 +188,8 @@ DROP TABLE organizations;
 -- 3. Apply new schemas (admin-schema.sql then schema.sql)
 
 -- 4. Migrate data
-INSERT INTO admin.organizations (id, github_org_id, github_org_login, status, created_at)
-SELECT id, github_org_id, github_org_login, status, created_at
+INSERT INTO admin.organizations (id, github_org_id, github_org_login, created_at)
+SELECT id, github_org_id, github_org_login, created_at
 FROM organizations_backup;
 
 -- 5. Create subscriptions for orgs that had paid plans

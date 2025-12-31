@@ -8,7 +8,7 @@ export interface Organization {
   id: string; // UUID
   github_org_id: number;
   github_org_login: string;
-  status: 'active' | 'suspended' | 'canceled';
+  status: 'active' | 'trialing' | 'canceled' | 'past_due';
   plan: 'free' | 'starter' | 'pro';
   created_at: Date;
 }
@@ -20,14 +20,6 @@ export interface Organization {
  * the organizations table. Organizations must be populated externally (e.g., 
  * during onboarding or via admin tooling).
  * 
- * Assumes table schema:
- * CREATE TABLE organizations (
- *   id                 UUID PRIMARY KEY,
- *   github_org_id      BIGINT NOT NULL UNIQUE,
- *   github_org_login   TEXT NOT NULL,
- *   status             TEXT NOT NULL CHECK (status IN ('active', 'suspended', 'canceled')),
- *   created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
- * );
  */
 export class OrganizationRepository {
   constructor(
@@ -78,21 +70,7 @@ export class OrganizationRepository {
   }
 
   /**
-   * Find all active organizations
-   */
-  async findAllActive(): Promise<Organization[]> {
-    this.logger.debug('Finding all active organizations');
-
-    return this.db.query<Organization>(
-      `SELECT id, github_org_id, github_org_login, status, plan, created_at
-       FROM organizations
-       WHERE status = 'active'
-       ORDER BY github_org_login`
-    );
-  }
-
-  /**
-   * Find all organizations regardless of status
+   * Find all organizations
    */
   async findAll(): Promise<Organization[]> {
     this.logger.debug('Finding all organizations');
@@ -111,7 +89,7 @@ export class OrganizationRepository {
     this.logger.debug({ githubOrgId }, 'Checking if organization is active');
 
     const result = await this.db.oneOrNone<{ active: boolean }>(
-      `SELECT (status = 'active') as active
+      `SELECT (status in ('active', 'trialing')) as active
        FROM organizations
        WHERE github_org_id = $1`,
       [githubOrgId]

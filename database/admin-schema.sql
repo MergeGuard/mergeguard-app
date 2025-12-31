@@ -17,7 +17,6 @@ CREATE TABLE IF NOT EXISTS organizations (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   github_org_id     BIGINT NOT NULL UNIQUE,
   github_org_login  TEXT NOT NULL,
-  status            TEXT NOT NULL CHECK (status IN ('active', 'trialing', 'suspended', 'canceled')),
   created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -29,7 +28,6 @@ COMMENT ON TABLE organizations IS 'GitHub organizations using MergeGuard (admin 
 COMMENT ON COLUMN organizations.id IS 'Internal UUID for the organization';
 COMMENT ON COLUMN organizations.github_org_id IS 'GitHub organization ID from GitHub API';
 COMMENT ON COLUMN organizations.github_org_login IS 'GitHub organization username/login';
-COMMENT ON COLUMN organizations.status IS 'Organization status: active, trialing, suspended, or canceled';
 COMMENT ON COLUMN organizations.created_at IS 'Timestamp when organization was onboarded';
 COMMENT ON COLUMN organizations.updated_at IS 'Timestamp of last update to organization record';
 
@@ -87,7 +85,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_admin_subscriptions_org_id ON subscriptions(org_id);
-CREATE INDEX IF NOT EXISTS idx_admin_subscriptions_active ON subscriptions(org_id, status) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_admin_subscriptions_active ON subscriptions(org_id, status) WHERE status in ('active', 'trialing');
 CREATE INDEX IF NOT EXISTS idx_admin_subscriptions_dates ON subscriptions(started_at, ended_at);
 CREATE INDEX IF NOT EXISTS idx_admin_subscriptions_stripe_subscription ON subscriptions(stripe_subscription_id) WHERE stripe_subscription_id IS NOT NULL;
 
