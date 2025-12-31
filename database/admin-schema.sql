@@ -82,12 +82,14 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   ended_at         TIMESTAMPTZ,
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT valid_subscription_dates CHECK (ended_at IS NULL OR ended_at >= started_at)
+  stripe_customer_id TEXT,
+  stripe_subscription_id TEXT,
 );
 
 CREATE INDEX IF NOT EXISTS idx_admin_subscriptions_org_id ON subscriptions(org_id);
 CREATE INDEX IF NOT EXISTS idx_admin_subscriptions_active ON subscriptions(org_id, status) WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS idx_admin_subscriptions_dates ON subscriptions(started_at, ended_at);
+CREATE INDEX IF NOT EXISTS idx_admin_subscriptions_stripe_subscription ON subscriptions(stripe_subscription_id) WHERE stripe_subscription_id IS NOT NULL;
 
 COMMENT ON TABLE subscriptions IS 'Organization subscriptions to plans';
 COMMENT ON COLUMN subscriptions.id IS 'Internal UUID for the subscription';
@@ -98,6 +100,8 @@ COMMENT ON COLUMN subscriptions.started_at IS 'When the subscription started';
 COMMENT ON COLUMN subscriptions.ended_at IS 'When the subscription ended (NULL if active)';
 COMMENT ON COLUMN subscriptions.created_at IS 'Timestamp when subscription was created';
 COMMENT ON COLUMN subscriptions.updated_at IS 'Timestamp of last update to subscription';
+COMMENT ON COLUMN subscriptions.stripe_customer_id IS 'Stripe customer ID for paid subscriptions';
+COMMENT ON COLUMN subscriptions.stripe_subscription_id IS 'Stripe subscription ID for paid subscriptions';
 
 -- ============================================================================
 -- BILLING PERIODS
