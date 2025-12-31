@@ -9,8 +9,17 @@
     <ul class="nav-menu">
       {% for item in site.navigation %}
         {% if item.submenu %}
-          <li class="nav-item has-submenu">
-            <a href="{{ item.url | relative_url }}">{{ item.title }}</a>
+          {% assign is_active = false %}
+          {% if page.url contains item.url %}
+            {% assign is_active = true %}
+          {% endif %}
+          <li class="nav-item has-submenu {% if is_active %}active{% endif %}">
+            <a href="{{ item.url | relative_url }}" class="submenu-toggle">
+              {{ item.title }}
+              <svg class="chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </a>
             <ul class="submenu">
               {% for subitem in item.submenu %}
                 <li><a href="{{ subitem.url | relative_url }}">{{ subitem.title }}</a></li>
