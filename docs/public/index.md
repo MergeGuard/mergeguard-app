@@ -48,6 +48,24 @@ MergeGuard adds a flexible policy layer on top of GitHub pull requests, enabling
 
 ---
 
+## Single PR Merge Readiness
+
+MergeGuard provides clear visibility into merge readiness through GitHub Check Runs. Every pull request gets a dedicated check that shows:
+
+- ✅ Which rules matched and are being enforced
+- 📋 Required approvals and current status
+- 🔍 Required checks that must pass
+- 🚀 Whether auto-approval or auto-merge is configured
+- ⏸️ PR dependencies blocking merge (if any)
+
+<p align="center">
+  <img src="{{ '/images/merge-guard-comment.png' | relative_url }}" alt="MergeGuard Check Run showing merge readiness" style="max-width: 800px; border: 1px solid #ddd; border-radius: 4px;" />
+</p>
+
+The check updates in real-time as approvals are added, checks complete, or PR content changes—giving your team instant feedback on what's needed to merge.
+
+---
+
 ## Example Configuration
 
 ```yaml
@@ -76,6 +94,6 @@ rules:
 
 ## Ready to Get Started?
 
-[Install MergeGuard](https://github.com/apps/mergeguard) on your GitHub repository and add a `.github/mergeguard.yml` file.
+[Install MergeGuard](https://github.com/apps/mergeguardbot) on your GitHub repository and add a `.github/mergeguard.yml` file.
 
 Need help? Check out the [Quickstart Guide]({{ '/quickstart' | relative_url }}) or browse the [Features]({{ '/features' | relative_url }}).

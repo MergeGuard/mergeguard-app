@@ -19,63 +19,63 @@ MergeGuard offers flexible pricing to suit teams of all sizes.
 
 Perfect for open-source projects and small teams getting started.
 
-- ✅ Up to 3 repositories
-- ✅ All core features included
+- ✅ 50 PRs per month
+- ✅ Unlimited public repositories
+- ✅ Unlimited users
+- ✅ All features
 - ✅ Community support
-- ✅ Unlimited rules per repository
-- ✅ GitHub Checks integration
 
-[Get Started Free](https://github.com/apps/mergeguard)
+[Get Started Free](https://github.com/apps/mergeguardbot)
 
 ---
 
 ### Team Plan
 
-**$XX/month per repository**
+**$19 USD/month**
 
 For growing teams that need advanced automation.
 
+- ✅ 500 PRs per month
 - ✅ Unlimited repositories
-- ✅ All core features
+- ✅ Unlimited users
+- ✅ All features
 - ✅ Priority support
-- ✅ Advanced analytics (coming soon)
-- ✅ Custom integrations support
 
-[Contact Sales](#)
+[Contact Support](mailto:support@mergeguard.dev)
 
 ---
 
-### Enterprise Plan
+### Business Plan
 
-**Custom pricing**
+**$79 USD/month**
 
 For large organizations with specific requirements.
 
-- ✅ Everything in Team plan
-- ✅ Dedicated support
-- ✅ Custom SLA
-- ✅ On-premise deployment options
-- ✅ Advanced compliance features
-- ✅ Training and onboarding
+- ✅ 3,000 PRs per month
+- ✅ Unlimited repositories
+- ✅ Unlimited users
+- ✅ All features
+- ✅ Dedicated support with SLA guarantee
 
-[Contact Sales](#)
+[Contact Support](mailto:support@mergeguard.dev)
 
 ---
 
 ## Feature Comparison
 
-| Feature | Free | Team | Enterprise |
+| Feature | Free | Team | Business |
 |---------|------|------|------------|
-| Repositories | Up to 3 | Unlimited | Unlimited |
+| PRs per Month | 50 | 500 | 3,000 |
+| Public Repositories | Unlimited | Unlimited | Unlimited |
+| Private Repositories | - | Unlimited | Unlimited |
+| Users | Unlimited | Unlimited | Unlimited |
+| All Features | ✅ | ✅ | ✅ |
 | Conditional Approvals | ✅ | ✅ | ✅ |
 | Context-Aware Checks | ✅ | ✅ | ✅ |
 | Auto-Approval & Auto-Merge | ✅ | ✅ | ✅ |
 | PR Dependencies | ✅ | ✅ | ✅ |
 | Priority-Based Rules | ✅ | ✅ | ✅ |
-| Support | Community | Priority | Dedicated |
-| Analytics | - | ✅ (soon) | ✅ |
-| Custom SLA | - | - | ✅ |
-| On-Premise Deployment | - | - | ✅ |
+| Support | Community | Priority | Dedicated with SLA |
 
 ---
 
@@ -83,7 +83,9 @@ For large organizations with specific requirements.
 
 ### How is usage calculated?
 
-Pricing is based on the number of **active repositories** where MergeGuard is installed. A repository is considered active if it has received at least one PR in the current billing period.
+Pricing is based on the number of **pull requests (PRs)** processed per month. Each plan includes a specific monthly PR limit, and all features are available regardless of the number of repositories.
+
+**Important:** A PR is counted once per billing month, the first time MergeGuard evaluates it. Subsequent updates to the same PR within the same billing month do not count toward your limit.
 
 ### Can I try before buying?
 
@@ -91,19 +93,19 @@ Yes! The Free tier is fully functional and includes all core features. You can u
 
 ### What payment methods do you accept?
 
-We accept all major credit cards and can arrange invoicing for Enterprise customers.
+We accept all major credit cards and can arrange invoicing for Business customers.
 
 ### Can I change plans?
 
 Yes, you can upgrade or downgrade your plan at any time. Changes take effect at the start of your next billing cycle.
 
-### What happens if I exceed my repository limit?
+### What happens if I exceed my PR limit?
 
-On the Free tier, you'll need to upgrade to Team to add more repositories. We'll notify you before any limits are reached.
+If you exceed your monthly PR limit, you'll need to upgrade to a higher tier. We'll notify you before any limits are reached and provide options to upgrade seamlessly.
 
 ### Do you offer discounts for open-source projects?
 
-Yes! Open-source projects can apply for extended Free tier access. [Contact us](#) for details.
+Yes! Open-source projects can apply for extended Free tier access. [Contact us](mailto:support@mergeguard.dev) for details.
 
 ### Is there a trial period for paid plans?
 
@@ -115,16 +117,15 @@ Yes, all paid plans include a 14-day free trial with full access to all features
 
 Need help choosing the right plan?
 
-- **Email:** billing@mergeguard.io
-- **Slack:** [Join our community](#)
+- **Email:** support@mergeguard.dev
 - **Docs:** [Browse documentation]({{ '/' | relative_url }})
 
 ---
 
 ## Ready to Get Started?
 
-[Install MergeGuard](https://github.com/apps/mergeguard) and start with the Free tier today. Upgrade anytime as your team grows.
+[Install MergeGuard](https://github.com/apps/mergeguardbotbot) and start with the Free tier today. Upgrade anytime as your team grows.
 
 ---
 
-*Note: Pricing and features are subject to change. Please contact sales for the most current information.*
+*Note: Pricing and features are subject to change. Please contact support for the most current information.*

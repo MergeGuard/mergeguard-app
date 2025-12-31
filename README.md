@@ -37,7 +37,7 @@ A GitHub App for configurable pull request review automation. Enforce dynamic re
 
 ### 1. Install the App
 
-[Install MergeGuard](https://github.com/apps/mergeguard) on your GitHub repository (coming soon)
+[Install MergeGuard](https://github.com/apps/mergeguardbot) on your GitHub repository (coming soon)
 
 ### 2. Create Configuration
 

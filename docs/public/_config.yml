@@ -23,8 +23,28 @@ kramdown:
 navigation:
   - title: Why?
     url: /why
+    submenu:
+      - title: The Problem
+        url: /why#the-problem
+      - title: MergeGuard Solution
+        url: /why#the-mergeguard-solution
+      - title: How It Works
+        url: /why#how-it-works
+      - title: Key Benefits
+        url: /why#key-benefits
+      - title: Real-World Examples
+        url: /why#real-world-examples
   - title: Quickstart
     url: /quickstart
+    submenu:
+      - title: Install GitHub App
+        url: /quickstart#step-1-install-the-github-app
+      - title: Understanding the Flow
+        url: /quickstart#understanding-the-flow
+      - title: Rule Structure
+        url: /quickstart#rule-structure-basics
+      - title: Starter Configurations
+        url: /quickstart#common-starter-configurations
   - title: Features
     url: /features
     submenu:
@@ -40,3 +60,12 @@ navigation:
         url: /features/priority-rules
   - title: Billing
     url: /billing
+    submenu:
+      - title: Pricing Plans
+        url: /billing#pricing-plans
+      - title: Feature Comparison
+        url: /billing#feature-comparison
+      - title: FAQ
+        url: /billing#frequently-asked-questions
+      - title: Support
+        url: /billing#support
