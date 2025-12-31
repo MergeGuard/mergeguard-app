@@ -72,6 +72,11 @@ export function createDatabaseClient(
   const db: IDatabase<any> = pgp({
     connectionString,
     max: maxConnections,
+    // Enable SSL only if explicitly required in connection string
+    // Supabase may or may not require SSL depending on configuration
+    ssl: connectionString.includes('sslmode=require')
+      ? { rejectUnauthorized: false }
+      : undefined,
   });
 
   logger.info({ maxConnections }, 'Database client initialized');

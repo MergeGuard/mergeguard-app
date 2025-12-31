@@ -29,6 +29,8 @@ slack:
 database:
   # PostgreSQL connection string (can also be set via DATABASE_URL env var)
   # For local development with docker-compose: postgres://mergeguard:development@localhost:5432/mergeguard
+  # For Supabase on Digital Ocean: Use connection pooler hostname (*.pooler.supabase.com) to avoid IPv6 issues
+  #   Example: postgresql://postgres.xxx.pooler.supabase.com:5432/postgres
   # connection_string: postgres://user:password@host:port/database
   
   # Maximum number of connections in the pool (can also be set via DATABASE_MAX_CONNECTIONS env var)

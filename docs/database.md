@@ -131,6 +131,31 @@ src/github/
 
 ## Production Configuration
 
+### Supabase (Recommended for Production)
+
+When deploying to **Digital Ocean** or other platforms with IPv6 limitations, use Supabase's **connection pooler** which provides IPv4-compatible endpoints:
+
+```bash
+# ✅ CORRECT - Use connection pooler (*.pooler.supabase.com hostname)
+export DATABASE_URL=postgresql://postgres.xxx.pooler.supabase.com:5432/postgres
+
+# ❌ WRONG - Direct connection (*.supabase.co hostname, may use IPv6)
+# export DATABASE_URL=postgres://db.xxx.supabase.co:5432/postgres
+```
+
+**Why the pooler?**
+- Digital Ocean App Platform doesn't support IPv6 outbound connections
+- Supabase's direct connection may return IPv6 addresses
+- This causes `EHOSTUNREACH` errors
+- The pooler hostname (`*.pooler.supabase.com`) uses IPv4 and includes connection pooling
+
+**Finding your pooler connection string:**
+1. Go to your Supabase project settings
+2. Navigate to Database → Connection Pooling
+3. Copy the connection string under **Session mode** (recommended) or Transaction mode
+4. The hostname should end with `.pooler.supabase.com`
+5. Add `?sslmode=require` if your Supabase project requires SSL
+
 ### Environment Variables
 
 ```bash
