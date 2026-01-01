@@ -22,3 +22,5 @@ default_permissions:
   checks: write
   # Read repository metadata
   metadata: read
+  # Read organization members and team memberships for team-based approval rules
+  members: read

@@ -22,6 +22,7 @@ Get MergeGuard running in your repository in under 5 minutes.
 - `contents: write` (for auto-merge)
 - `pull_requests: write` (for comments and reviews)
 - `checks: write` (for Check Runs)
+- `members: read` (for team-based approval rules)
 
 ---
 
