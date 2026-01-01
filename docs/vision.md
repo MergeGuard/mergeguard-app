@@ -133,6 +133,7 @@ Would require:
 #### 6. **Advanced Policy Features**
 
 - Time-based rules (different requirements for business hours vs off-hours)
+  - Example: A code freeze policy where during a given period only allow merging with specific reviews
 - Cumulative LOC thresholds (track changes across related PRs)
 - Cross-repository policy inheritance
 - Policy versioning and rollback capabilities

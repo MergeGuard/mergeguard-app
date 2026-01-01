@@ -5,10 +5,10 @@ on:
     branches:
       - main
     paths-ignore:
-      - docs/public/**
+      - docs/**
   pull_request:
     paths-ignore:
-      - docs/public/**
+      - docs/**
     types:
       - opened
       - synchronize
