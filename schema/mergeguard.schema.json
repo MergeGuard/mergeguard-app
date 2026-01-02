@@ -135,7 +135,7 @@
         },
         "checks": {
           "type": "array",
-          "description": "GitHub check runs that must pass before this rule is satisfied. Only checks specified here are required when this rule matches, enabling context-aware conditional checks.",
+          "description": "GitHub check runs that must pass before this rule is satisfied. Only checks specified here are required when this rule matches, enabling context-aware conditional checks. Supports wildcard patterns using minimatch syntax (e.g., 'Terraform Cloud/**', 'Vercel*').",
           "items": {
             "type": "string"
           },

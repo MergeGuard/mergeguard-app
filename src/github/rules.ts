@@ -235,13 +235,23 @@ function buildUnmetReasons(requirements: RuleRequirements | undefined, pr: PullR
     const missingChecks: string[] = [];
     
     for (const requiredCheck of requirements.checks) {
-      const check = checkStatus.checks.find(c => c.name === requiredCheck);
-      if (!check) {
+      // Support wildcard patterns using minimatch (e.g., "Terraform Cloud/*")
+      const matchingChecks = checkStatus.checks.filter(c => 
+        c.name === requiredCheck || minimatch(c.name, requiredCheck)
+      );
+      
+      if (matchingChecks.length === 0) {
+        // No checks match the pattern
         missingChecks.push(requiredCheck);
-      } else if (check.status !== 'completed') {
-        pendingChecks.push(requiredCheck);
-      } else if (!check.passing) {
-        failedChecks.push(requiredCheck);
+      } else {
+        // Check all matching checks
+        for (const check of matchingChecks) {
+          if (check.status !== 'completed') {
+            pendingChecks.push(check.name);
+          } else if (!check.passing) {
+            failedChecks.push(check.name);
+          }
+        }
       }
     }
     

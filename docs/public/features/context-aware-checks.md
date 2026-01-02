@@ -161,7 +161,72 @@ Run slow tests only when backend changes:
 
 ---
 
-### 3. Security Scans for Infrastructure Only
+### 3. Terraform Cloud Conditional Status Checks
+
+**The Problem:** GitHub's native required checks fail when checks are conditional. Terraform Cloud webhooks only create status checks when `.tf` files change—PRs touching other files never get the check, causing required check requirements to block merge indefinitely.
+
+**The Solution:** Use MergeGuard to require Terraform Cloud checks only when Terraform files are modified:
+
+```yaml
+- name: "Terraform changes"
+  priority: 20
+  if:
+    paths:
+      - "terraform/**"
+      - "infra/**/*.tf"
+      - "*.tf"
+  require:
+    approvals: 2
+    teams: ["platform-team"]
+    checks:
+      - "Terraform Cloud/**"  # Matches ANY Terraform Cloud workspace
+
+- name: "Non-infrastructure changes"
+  priority: 100
+  require:
+    approvals: 1
+    # TF Cloud check NOT required - won't exist anyway
+```
+
+**Why This Works:**
+1. **TF files changed** → Terraform Cloud webhook fires → Creates status check → MergeGuard requires it
+2. **Non-TF files changed** → No webhook/check created → MergeGuard doesn't require it → PR can merge
+
+**Wildcard Pattern Support:**
+
+MergeGuard supports wildcard patterns (using minimatch syntax) for check names, perfect for services that create dynamic check names:
+
+```yaml
+- name: "Infrastructure changes"
+  if:
+    paths: ["terraform/**", "infra/**"]
+  require:
+    checks:
+      - "Terraform Cloud/**"           # Matches all TF Cloud workspaces
+      - "Vercel*"                      # Matches Vercel deployments
+      - "deploy-*"                     # Matches deploy-prod, deploy-staging, etc.
+      - "integration-tests-shard-*"   # Matches parallelized test shards
+```
+
+**Common Patterns:**
+- `Terraform Cloud/**` - Match any project/workspace combination
+- `Terraform Cloud/my-project/**` - Match specific project, any workspace
+- `Vercel*` - Match all Vercel deployment checks
+- `deploy-{prod,staging}` - Match specific deployment environments
+
+**All matching checks must pass:** If the pattern matches multiple checks (e.g., multiple TF workspaces), ALL of them must complete successfully.
+
+**Applies to any conditional webhook:**
+- Terraform Cloud (project/workspace combinations)
+- Vercel deployments (only when frontend changes)
+- Database migration tools (only when schema changes)
+- Any external CI that conditionally creates checks
+
+**Result:** You can't use GitHub's native required checks for conditional webhooks, but MergeGuard makes it work.
+
+---
+
+### 4. Security Scans for Infrastructure Only
 
 Only run Terraform/Trivy scans when infra changes:
 
@@ -186,7 +251,7 @@ Only run Terraform/Trivy scans when infra changes:
 
 ---
 
-### 4. Tiered Checks by PR Size
+### 5. Tiered Checks by PR Size
 
 Run expensive checks only for large PRs:
 
@@ -219,7 +284,7 @@ rules:
 
 ---
 
-### 5. Label-Triggered Checks
+### 6. Label-Triggered Checks
 
 Use labels to require specific checks:
 
@@ -245,7 +310,7 @@ Use labels to require specific checks:
 
 ---
 
-### 6. Dependabot with Security Scan Only
+### 7. Dependabot with Security Scan Only
 
 Skip most checks for Dependabot, but keep security:
 
