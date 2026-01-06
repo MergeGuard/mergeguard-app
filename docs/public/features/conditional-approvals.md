@@ -138,6 +138,8 @@ rules:
 - ≤300 LOC → 2 approvals  
 - \>300 LOC → 3 approvals
 
+> 💡 **Tip:** For more sophisticated scaling based on AI-detected complexity or risk, see [Dynamic Labels]({{ '/features/dynamic-labels' | relative_url }}) to auto-label PRs using workflows or tools like CodeRabbit and Qodo.
+
 ---
 
 ### 3. Emergency Label Triggers On-Call Team
