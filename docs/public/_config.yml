@@ -58,6 +58,8 @@ navigation:
         url: /features/pr-dependencies
       - title: Priority-Based Rules
         url: /features/priority-rules
+      - title: Dynamic Labels
+        url: /features/dynamic-labels
   - title: Billing
     url: /billing
     submenu:
