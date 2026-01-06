@@ -124,7 +124,7 @@ Need help choosing the right plan?
 
 ## Ready to Get Started?
 
-[Install MergeGuard](https://github.com/apps/mergeguardbotbot) and start with the Free tier today. Upgrade anytime as your team grows.
+[Install MergeGuard](https://github.com/apps/mergeguardbot) and start with the Free tier today. Upgrade anytime as your team grows.
 
 ---
 
