@@ -46,7 +46,7 @@ rules:
     require:
       approvals: 1
       teams:
-        - "on-call-engineer"
+        - "team-mvtavares"
 
   - name: "Default policy"
     description: "Default rule that applies when no other rules match."
