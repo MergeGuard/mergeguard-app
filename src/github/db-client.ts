@@ -34,6 +34,12 @@ export interface DatabaseClient {
   tx<T>(callback: (t: any) => Promise<T>): Promise<T>;
 
   /**
+   * Test database connection
+   * Throws if connection fails
+   */
+  testConnection(): Promise<void>;
+
+  /**
    * Close all database connections
    */
   close(): void;
@@ -100,6 +106,16 @@ export function createDatabaseClient(
 
     async tx<T>(callback: (t: ITask<unknown>) => Promise<T>): Promise<T> {
       return db.tx(callback);
+    },
+
+    async testConnection(): Promise<void> {
+      try {
+        await db.one('SELECT 1 as connection_test');
+        logger.info('Database connection test successful');
+      } catch (error) {
+        logger.error({ error }, 'Database connection test failed');
+        throw new Error(`Failed to connect to database: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
     },
 
     close(): void {

@@ -69,10 +69,15 @@ describe('MergeGuard App', () => {
   }
 
   // Helper to mock check runs list (for checking status)
-  function mockCheckRuns(sha: string, checks: any[] = []) {
+  function mockCheckRuns(sha: string, checks: any[] = [], statuses: any[] = []) {
     nock('https://api.github.com')
       .get(`/repos/test-owner/test-repo/commits/${sha}/check-runs`)
       .reply(200, { check_runs: checks });
+    
+    // Also mock commit statuses (Status API)
+    nock('https://api.github.com')
+      .get(`/repos/test-owner/test-repo/commits/${sha}/statuses`)
+      .reply(200, statuses);
   }
 
   // Helper to mock list comments and create/update comment
@@ -748,7 +753,7 @@ rules:
       const checkCreate = nock('https://api.github.com')
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
           expect(body.conclusion).toBe('success');
-          expect(body.output.title).toBe('MergeGuard: approvals satisfied');
+          expect(body.output.title).toBe('MergeGuard: requirements satisfied');
           return true;
         })
         .reply(201, { id: 1 });
@@ -1039,7 +1044,7 @@ rules:
         .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
           expect(body.head_sha).toBe('stacked-sha');
           expect(body.conclusion).toBe('success');
-          expect(body.output.title).toBe('MergeGuard: approvals satisfied');
+          expect(body.output.title).toBe('MergeGuard: requirements satisfied');
           return true;
         })
         .reply(201, { id: 1 });

@@ -109,11 +109,25 @@ export async function handlePullRequest(
   // Create specific title based on blocking reason
   let title: string;
   if (conclusion === 'success') {
-    title = 'MergeGuard: approvals satisfied';
+    title = 'MergeGuard: requirements satisfied';
   } else if (hasUnmergedDependency) {
     title = `MergeGuard: waiting for #${prContext.stackedPRDependency!.number} to merge`;
   } else {
-    title = 'MergeGuard: approvals pending';
+    // Determine if the issue is approvals, checks, or both
+    const hasApprovalIssues = unmetRules.some((e) => 
+      e.approvalsRequired > e.approvalsReceived
+    );
+    const hasCheckIssues = unmetRules.some((e) => 
+      e.unmetReasons.some((r) => r.toLowerCase().includes('check'))
+    );
+    
+    if (hasApprovalIssues && hasCheckIssues) {
+      title = 'MergeGuard: requirements pending';
+    } else if (hasCheckIssues) {
+      title = 'MergeGuard: checks pending';
+    } else {
+      title = 'MergeGuard: approvals pending';
+    }
   }
   const summaryLines = buildSummaryLines(evaluations, prContext);
 

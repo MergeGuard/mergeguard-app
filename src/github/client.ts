@@ -151,24 +151,57 @@ export class GitHubClient {
   }
 
   /**
-   * Get all check runs for a specific commit.
+   * Get all check runs AND commit statuses for a specific commit.
+   * Combines both the Checks API (check runs) and Status API (commit statuses).
+   * Deduplicates by name, keeping only the most recent for each unique name.
    */
   async getCheckRuns(
     owner: string,
     repo: string,
     ref: string,
   ): Promise<CheckStatus[]> {
-    const { data } = await this.octokit.rest.checks.listForRef({
-      owner,
-      repo,
-      ref,
-    });
+    // Fetch both check runs and commit statuses in parallel
+    const [checkRunsResponse, statusesResponse] = await Promise.all([
+      this.octokit.rest.checks.listForRef({ owner, repo, ref }),
+      this.octokit.rest.repos.listCommitStatusesForRef({ owner, repo, ref }),
+    ]);
 
-    return data.check_runs.map((check) => ({
-      name: check.name,
-      status: check.status as 'queued' | 'in_progress' | 'completed',
-      conclusion: check.conclusion as any,
-    }));
+    // GitHub returns all check runs including historical ones.
+    // Deduplicate by name, keeping the most recent (by started_at or id).
+    // The API returns checks sorted by most recent first by default.
+    const latestByName = new Map<string, CheckStatus>();
+    
+    // Process check runs first
+    for (const check of checkRunsResponse.data.check_runs) {
+      // Only keep the first (most recent) check for each unique name
+      if (!latestByName.has(check.name)) {
+        latestByName.set(check.name, {
+          name: check.name,
+          status: check.status as 'queued' | 'in_progress' | 'completed',
+          conclusion: check.conclusion as any,
+        });
+      }
+    }
+
+    // Process commit statuses (older Status API)
+    // Statuses are also returned most recent first, so we only take the first for each context
+    for (const status of statusesResponse.data) {
+      const name = status.context; // Status API uses "context" instead of "name"
+      if (!latestByName.has(name)) {
+        // Map status state to check run format
+        // Status states: error, failure, pending, success
+        // Check run statuses: queued, in_progress, completed
+        // Check run conclusions: success, failure, neutral, cancelled, timed_out, action_required, skipped
+        const isCompleted = status.state !== 'pending';
+        latestByName.set(name, {
+          name,
+          status: isCompleted ? 'completed' : 'in_progress',
+          conclusion: isCompleted ? (status.state === 'success' ? 'success' : 'failure') : undefined,
+        });
+      }
+    }
+
+    return Array.from(latestByName.values());
   }
 
   /**

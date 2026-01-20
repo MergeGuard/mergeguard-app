@@ -8,8 +8,6 @@
 #
 # See docs/database.md for full documentation
 
-version: '3.8'
-
 services:
   postgres:
     image: postgres:17-alpine

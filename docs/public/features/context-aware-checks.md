@@ -56,6 +56,20 @@ Use the `checks` requirement to **conditionally enforce** which checks must pass
 
 **Key Insight:** MergeGuard's Check Run blocks merge, not the individual CI checks. So you control which CI checks matter per rule.
 
+### GitHub's Two CI Status Systems
+
+GitHub has two APIs for CI status reporting, and MergeGuard supports **both**:
+
+| API | Used By | How It Works |
+|-----|---------|-------------|
+| **Checks API** | GitHub Actions, CircleCI | Creates Check Runs with rich UI (annotations, summaries) |
+| **Status API** | Terraform Cloud, Jenkins, older tools | Sets commit statuses (pending/success/failure) |
+
+**Why This Matters:**
+- External tools like **Terraform Cloud** use the Status API, not Checks API
+- MergeGuard queries both APIs and combines them when evaluating `require.checks`
+- You don't need to know which API a tool uses—MergeGuard handles it
+
 ---
 
 ## Configuration
@@ -373,7 +387,9 @@ jobs:
 
 ## Check Status Behavior
 
-MergeGuard accepts these check conclusions:
+MergeGuard evaluates both **Check Runs** (Checks API) and **Commit Statuses** (Status API):
+
+### Check Runs (Checks API)
 
 | Conclusion | MergeGuard Treats As | Blocks Merge? |
 |------------|---------------------|---------------|
@@ -386,6 +402,16 @@ MergeGuard accepts these check conclusions:
 | `action_required` | ❌ Failed | Yes |
 | (missing) | ❌ Not run | Yes |
 | (pending) | ⏳ In progress | Yes |
+
+### Commit Statuses (Status API)
+
+| State | MergeGuard Treats As | Blocks Merge? |
+|-------|---------------------|---------------|
+| `success` | ✅ Passed | No |
+| `failure` | ❌ Failed | Yes |
+| `error` | ❌ Failed | Yes |
+| `pending` | ⏳ In progress | Yes |
+| (missing) | ❌ Not run | Yes |
 
 **Note:** `neutral` and `skipped` are treated as passing, so you can use workflow `if` conditions to skip checks conditionally.
 

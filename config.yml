@@ -9,6 +9,3 @@ slack:
   workspaces:
     - workspace_id: T0A3CM6TN1F
       github_installation_id: 99875195
-
-app:
-  log_level: debug

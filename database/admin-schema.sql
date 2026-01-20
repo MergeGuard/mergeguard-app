@@ -65,7 +65,26 @@ INSERT INTO admin.plans (code, name, pr_limit, price_cents, currency, billing_in
 VALUES 
   ('free', 'Free Plan', 50, 0, 'USD', 'monthly', true),
   ('teams', 'Teams Plan', 500, 1900, 'USD', 'monthly', true),
-  ('business', 'Business Plan', 3000, 7900, 'USD', 'monthly', true);
+  ('business', 'Business Plan', 3000, 7900, 'USD', 'monthly', true)
+ON CONFLICT (code) DO NOTHING;
+
+-- ============================================================================
+-- SEED DATA: Test Organization
+-- ============================================================================
+-- MergeGuard org for development/testing (always enabled with teams plan)
+INSERT INTO admin.organizations (github_org_id, github_org_login)
+VALUES (249956787, 'MergeGuard')
+ON CONFLICT (github_org_id) DO NOTHING;
+
+-- Active teams subscription for MergeGuard org
+INSERT INTO admin.subscriptions (org_id, plan_id, status, started_at)
+SELECT o.id, p.id, 'active', NOW()
+FROM admin.organizations o, admin.plans p
+WHERE o.github_org_id = 249956787 AND p.code = 'teams'
+  AND NOT EXISTS (
+    SELECT 1 FROM admin.subscriptions s 
+    WHERE s.org_id = o.id AND s.status = 'active'
+  );
 
 -- ============================================================================
 -- SUBSCRIPTIONS
@@ -81,7 +100,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   stripe_customer_id TEXT,
-  stripe_subscription_id TEXT,
+  stripe_subscription_id TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_admin_subscriptions_org_id ON subscriptions(org_id);

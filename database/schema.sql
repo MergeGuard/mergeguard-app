@@ -31,7 +31,7 @@ FROM
   LEFT JOIN admin.subscriptions s ON s.org_id = o.id 
     AND s.status IN ('active', 'trialing')
     AND (s.ended_at IS NULL OR s.ended_at >= CURRENT_TIMESTAMP)
-  LEFT JOIN admin.plans p ON p.id = s.plan_id
+  LEFT JOIN admin.plans p ON p.id = s.plan_id;
 
 COMMENT ON VIEW organizations IS 'GitHub organizations using MergeGuard with current plan (read-only view from admin schema)';
 

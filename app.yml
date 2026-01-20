@@ -20,6 +20,8 @@ default_permissions:
   pull_requests: write
   # Read and write checks to create/update check runs for merge readiness
   checks: write
+  # Read commit statuses (older Status API) for required checks evaluation
+  statuses: read
   # Read repository metadata
   metadata: read
   # Read organization members and team memberships for team-based approval rules
