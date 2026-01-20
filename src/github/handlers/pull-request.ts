@@ -260,18 +260,28 @@ function logEvaluationContext(
   prIdentifier: { repo: string; pull_number: number; action: string },
   prContext: PullRequestContext,
 ): void {
-  context.log.debug(
+  // Log key metrics at info level for easier debugging
+  context.log.info(
     {
       ...prIdentifier,
       totalLocChanged: prContext.totalLocChanged,
       filesCount: prContext.files.length,
+      author: prContext.author,
+      approvalsCount: prContext.approvals.size,
+    },
+    'PR context evaluated',
+  );
+  
+  // Log detailed info at debug level
+  context.log.debug(
+    {
+      ...prIdentifier,
       files: prContext.files,
       labels: prContext.labels,
-      author: prContext.author,
       approvals: Array.from(prContext.approvals),
       semverLevel: prContext.semverLevel,
     },
-    'Evaluation context built',
+    'Evaluation context details',
   );
 }
 
