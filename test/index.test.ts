@@ -1181,4 +1181,138 @@ rules:
       expect(checkCreate.isDone()).toBe(true);
     }, 10000);
   });
+
+  describe('Auto-approve behavior', () => {
+    it('does NOT auto-approve when rule has autoMerge but not autoApprove', async () => {
+      const config = `
+rules:
+  - name: "Default policy"
+    description: "Default rule with autoMerge but NOT autoApprove."
+    require:
+      approvals: 1
+    action:
+      autoMerge:
+        requireChecks: true
+`;
+      mockConfigFound(config);
+
+      // Mock listFiles
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/utils.ts', additions: 2, deletions: 1 }]);
+
+      // Mock listReviews - has a human approval (to satisfy requirements)
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/reviews')
+        .query(true)
+        .reply(200, [{ id: 1, user: { login: 'human-reviewer' }, state: 'APPROVED' }]);
+
+      // Mock PR list for stacked PR detection
+      mockPRList([]);
+
+      // Mock check runs
+      mockCheckRuns('small123abc', [
+        { id: 1, name: 'ci', status: 'completed', conclusion: 'success' },
+      ]);
+      mockCommentOperations();
+
+      // MergeGuard should NOT call createReview to approve
+      // If it did, this would be an unexpected request and nock would fail
+      // We explicitly do NOT mock pulls.createReview
+
+      // Expect success check (requirements met via human approval)
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.name).toBe('MergeGuard');
+          expect(body.conclusion).toBe('success');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      // Mock for auto-merge attempt (since autoMerge is configured)
+      // First, get merge state
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2')
+        .reply(200, { mergeable: true, mergeable_state: 'clean' });
+      
+      // Then merge attempt
+      nock('https://api.github.com')
+        .put('/repos/test-owner/test-repo/pulls/2/merge')
+        .reply(200, { merged: true });
+
+      await probot.receive({
+        id: '10',
+        name: 'pull_request',
+        payload: pullRequestOpenedSmall as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+      // If we get here without nock complaining about unexpected requests,
+      // then autoApprove was NOT triggered (no createReview call)
+    });
+
+    it('DOES auto-approve when rule has autoApprove: true', async () => {
+      const config = `
+rules:
+  - name: "Auto-approve rule"
+    description: "Rule with autoApprove enabled."
+    if:
+      maxLocChanged: 10
+    action:
+      autoApprove: true
+`;
+      mockConfigFound(config);
+
+      // Mock listFiles
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/utils.ts', additions: 2, deletions: 1 }]);
+
+      // Mock listReviews - no approvals yet
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/reviews')
+        .query(true)
+        .reply(200, []);
+
+      // Mock PR list for stacked PR detection
+      mockPRList([]);
+
+      // Mock check runs
+      mockCheckRuns('small123abc');
+      mockCommentOperations();
+
+      // Expect success check (autoApprove satisfied the requirement)
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.name).toBe('MergeGuard');
+          expect(body.conclusion).toBe('success');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      // Mock get authenticated app for bot username
+      nock('https://api.github.com')
+        .get('/app')
+        .reply(200, { slug: 'mergeguard' });
+
+      // MergeGuard SHOULD call createReview to approve
+      const approveCall = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/pulls/2/reviews', (body: any) => {
+          expect(body.event).toBe('APPROVE');
+          return true;
+        })
+        .reply(200, { id: 1 });
+
+      await probot.receive({
+        id: '11',
+        name: 'pull_request',
+        payload: pullRequestOpenedSmall as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+      expect(approveCall.isDone()).toBe(true);
+    });
+  });
 });

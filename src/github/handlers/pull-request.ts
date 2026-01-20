@@ -207,10 +207,11 @@ async function executeActions(
   const pull_number = context.payload.pull_request.number;
   const headSha = context.payload.pull_request.head.sha;
 
-  // Auto-approve if configured
-  const autoApproveRules = matchedRules.filter((e) => e.rule.action?.autoApprove);
+  // Auto-approve if configured (explicit === true check to avoid truthy issues)
+  const autoApproveRules = matchedRules.filter((e) => e.rule.action?.autoApprove === true);
   if (autoApproveRules.length > 0) {
     const ruleNames = autoApproveRules.map((e) => e.rule.name);
+    context.log.info({ ruleNames }, 'Executing auto-approve for matched rules');
     await prService.autoApprovePullRequest(owner, repo, pull_number, ruleNames, prIdentifier, prContext.approvals);
   }
 
