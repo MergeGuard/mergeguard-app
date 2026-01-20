@@ -519,6 +519,74 @@ Please upgrade your plan to enable checks on this repository.`;
   }
 
   /**
+   * Find an existing MergeGuard limit exceeded comment on a PR.
+   * Looks for comments with the MergeGuard limit exceeded marker.
+   */
+  async findMergeGuardLimitExceededComment(
+    owner: string,
+    repo: string,
+    issue_number: number,
+  ): Promise<number | null> {
+    try {
+      const { data: comments } = await this.octokit.rest.issues.listComments({
+        owner,
+        repo,
+        issue_number,
+      });
+
+      const limitComment = comments.find(
+        (comment) => comment.body?.includes('<!-- mergeguard-limit-exceeded -->'),
+      );
+
+      return limitComment?.id ?? null;
+    } catch (error) {
+      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to find MergeGuard limit exceeded comment');
+      return null;
+    }
+  }
+
+  /**
+   * Post a limit exceeded message to a PR if not already posted.
+   * Returns true if the message was posted, false if it already existed.
+   */
+  async postLimitExceededMessageIfNeeded(
+    owner: string,
+    repo: string,
+    issue_number: number,
+    currentUsage: number,
+    limit: number,
+  ): Promise<boolean> {
+    try {
+      // Check if limit exceeded message already exists
+      const existingCommentId = await this.findMergeGuardLimitExceededComment(owner, repo, issue_number);
+      
+      if (existingCommentId) {
+        this.logger?.debug({ owner, repo, issue_number }, 'Limit exceeded message already exists');
+        return false;
+      }
+
+      // Post the limit exceeded message
+      const body = `<!-- mergeguard-limit-exceeded -->
+⚠️ **Your current MergeGuard subscription is above the limit (${currentUsage}/${limit}).**
+
+Please contact support@mergeguard.dev to upgrade your plan.`;
+
+      await this.octokit.rest.issues.createComment({
+        owner,
+        repo,
+        issue_number,
+        body,
+      });
+
+      this.logger?.info({ owner, repo, issue_number, currentUsage, limit }, 'Posted limit exceeded message');
+      return true;
+    } catch (error) {
+      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to post limit exceeded message');
+      return false;
+    }
+  }
+
+  /**
    * Create a new comment on a PR.
    */
   async createComment(

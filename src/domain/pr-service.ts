@@ -382,4 +382,38 @@ export class PullRequestService {
 
     return result;
   }
+
+  /**
+   * Post a limit exceeded message to a PR if the organization has exceeded their plan limit.
+   * Returns true if the message was posted, false if it already existed.
+   */
+  async postLimitExceededMessageIfNeeded(
+    owner: string,
+    repo: string,
+    pull_number: number,
+    currentUsage: number,
+    limit: number,
+    prIdentifier: PullRequestIdentifier,
+  ): Promise<boolean> {
+    this.logger.info(
+      { ...prIdentifier, currentUsage, limit },
+      'Posting limit exceeded message',
+    );
+
+    const result = await this.githubClient.postLimitExceededMessageIfNeeded(
+      owner,
+      repo,
+      pull_number,
+      currentUsage,
+      limit,
+    );
+
+    if (result) {
+      this.logger.info({ ...prIdentifier }, 'Limit exceeded message posted successfully');
+    } else {
+      this.logger.debug({ ...prIdentifier }, 'Limit exceeded message already exists');
+    }
+
+    return result;
+  }
 }

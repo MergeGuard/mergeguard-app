@@ -25,6 +25,7 @@ SELECT
   o.github_org_login,
   s.status,
   p.code AS plan,
+  p.pr_limit,
   o.created_at
 FROM 
   admin.organizations o

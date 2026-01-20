@@ -115,4 +115,22 @@ export class PrRepository {
       [id]
     );
   }
+
+  /**
+   * Count PRs for an organization in the current month's usage window.
+   * Used for enforcing plan limits.
+   */
+  async countByOrgForCurrentMonth(orgId: string): Promise<number> {
+    this.logger.debug({ orgId }, 'Counting PRs for org in current month');
+
+    const result = await this.db.oneOrNone<{ count: string }>(
+      `SELECT COUNT(*) as count
+       FROM prs
+       WHERE org_id = $1
+         AND usage_window = date_trunc('month', CURRENT_DATE)::date`,
+      [orgId]
+    );
+
+    return result ? parseInt(result.count, 10) : 0;
+  }
 }

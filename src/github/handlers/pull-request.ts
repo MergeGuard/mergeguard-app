@@ -84,6 +84,29 @@ export async function handlePullRequest(
       },
       'PR tracked in database'
     );
+
+    // Check if organization has exceeded their plan limit
+    const currentUsage = await validationService.getCurrentUsage(org.id);
+    if (currentUsage > org.pr_limit) {
+      context.log.info(
+        { ...prIdentifier, currentUsage, pr_limit: org.pr_limit, plan: org.plan },
+        'Organization exceeded PR limit'
+      );
+
+      // Post limit exceeded message (only once per PR)
+      const githubClient = new GitHubClient(context.octokit, context.log);
+      const prService = new PullRequestService(githubClient, context.log);
+      await prService.postLimitExceededMessageIfNeeded(
+        context.payload.repository.owner.login,
+        context.payload.repository.name,
+        pr.number,
+        currentUsage,
+        org.pr_limit,
+        prIdentifier
+      );
+
+      // Note: We don't return here - we still process the PR, but with a warning
+    }
   }
 
   const config = await loadMergeGuardConfig(context);
