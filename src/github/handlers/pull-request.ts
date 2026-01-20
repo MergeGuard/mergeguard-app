@@ -17,6 +17,20 @@ export async function handlePullRequest(
   const pr = context.payload.pull_request;
   const prIdentifier = createPullRequestIdentifier(context);
 
+  // For edited events, only process if the body (description) changed
+  // This is important for dependency detection (Depends on #123)
+  if (context.payload.action === 'edited') {
+    const changes = (context.payload as any).changes;
+    const bodyChanged = changes?.body?.from !== undefined;
+    
+    if (!bodyChanged) {
+      context.log.debug(prIdentifier, 'PR edited but body unchanged - skipping evaluation');
+      return;
+    }
+    
+    context.log.info(prIdentifier, 'PR description edited - re-evaluating for dependency changes');
+  }
+
   context.log.info(prIdentifier, 'Processing pull request event');
   logPullRequestDetails(context, prIdentifier);
 

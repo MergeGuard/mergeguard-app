@@ -1,0 +1,75 @@
+{
+  "action": "edited",
+  "number": 1,
+  "changes": {
+    "title": {
+      "from": "Add new feature"
+    }
+  },
+  "pull_request": {
+    "id": 1,
+    "number": 1,
+    "state": "open",
+    "title": "Add new awesome feature",
+    "user": {
+      "login": "developer",
+      "id": 1,
+      "type": "User"
+    },
+    "body": "This PR adds a new feature",
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z",
+    "head": {
+      "ref": "feature-branch",
+      "sha": "abc123def456",
+      "repo": {
+        "id": 1,
+        "name": "test-repo",
+        "full_name": "test-owner/test-repo",
+        "owner": {
+          "login": "test-owner",
+          "id": 1
+        }
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "main123",
+      "repo": {
+        "id": 1,
+        "name": "test-repo",
+        "full_name": "test-owner/test-repo",
+        "owner": {
+          "login": "test-owner",
+          "id": 1
+        }
+      }
+    },
+    "draft": false,
+    "merged": false,
+    "mergeable": true,
+    "additions": 10,
+    "deletions": 5,
+    "changed_files": 2,
+    "labels": []
+  },
+  "repository": {
+    "id": 1,
+    "name": "test-repo",
+    "full_name": "test-owner/test-repo",
+    "owner": {
+      "login": "test-owner",
+      "id": 1
+    },
+    "private": false,
+    "default_branch": "main"
+  },
+  "sender": {
+    "login": "developer",
+    "id": 1,
+    "type": "User"
+  },
+  "installation": {
+    "id": 1
+  }
+}

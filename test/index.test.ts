@@ -10,6 +10,8 @@ import pullRequestOpened from './fixtures/pull_request.opened.json';
 import pullRequestOpenedSmall from './fixtures/pull_request.opened.small-change.json';
 import pullRequestOpenedInfra from './fixtures/pull_request.opened.infra-change.json';
 import pullRequestOpenedDependabot from './fixtures/pull_request.opened.dependabot.json';
+import pullRequestEditedBody from './fixtures/pull_request.edited.body.json';
+import pullRequestEditedTitle from './fixtures/pull_request.edited.title.json';
 
 // Create a silent logger to prevent open handles from pino streams
 const silentLogger = pino({ level: 'silent' });
@@ -825,6 +827,127 @@ rules:
         id: '1',
         name: 'pull_request',
         payload: prWithDependency as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
+  });
+
+  describe('PR Edited Event Handling', () => {
+    const config = `
+rules:
+  - name: "Default rule"
+    require:
+      approvals: 1
+`;
+
+    it('re-evaluates when PR body is edited to add dependency', async () => {
+      mockConfigFound(config);
+
+      // Mock listFiles
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/app.ts', additions: 10, deletions: 5 }]);
+
+      mockCheckRuns('abc123def456');
+      mockCommentOperations();
+      mockPRList([]);
+
+      // Mock GET for dependency PR #123
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/123')
+        .reply(200, {
+          number: 123,
+          title: 'Parent PR',
+          state: 'open',
+          merged_at: null,
+          head: { ref: 'parent-branch' },
+        });
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/reviews')
+        .query(true)
+        .reply(200, []);
+
+      // Expect action_required with dependency message
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.name).toBe('MergeGuard');
+          expect(body.conclusion).toBe('action_required');
+          expect(body.output.title).toBe('MergeGuard: waiting for #123 to merge');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: '1',
+        name: 'pull_request',
+        payload: pullRequestEditedBody as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
+
+    it('skips evaluation when only PR title is edited', async () => {
+      mockConfigFound(config);
+
+      // Should NOT call any GitHub APIs for evaluation since title change is irrelevant
+      // No nock mocks = any API calls will fail the test
+
+      await probot.receive({
+        id: '1',
+        name: 'pull_request',
+        payload: pullRequestEditedTitle as any,
+      });
+
+      // Test passes if no API calls were made (nock will error if unexpected calls happen)
+    });
+
+    it('re-evaluates when PR body is edited to remove dependency', async () => {
+      mockConfigFound(config);
+
+      // PR body edited from "Depends on #123" to regular text (no dependency)
+      const prEditedRemoveDep = {
+        ...pullRequestEditedBody,
+        pull_request: {
+          ...pullRequestEditedBody.pull_request,
+          body: 'This PR adds a new feature', // No dependency
+        },
+        changes: {
+          body: {
+            from: 'This PR adds a new feature\n\nDepends on #123',
+          },
+        },
+      };
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/app.ts', additions: 10, deletions: 5 }]);
+
+      mockCheckRuns('abc123def456');
+      mockCommentOperations();
+      mockPRList([]);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/reviews')
+        .query(true)
+        .reply(200, [{ id: 1, user: { login: 'reviewer1' }, state: 'APPROVED' }]);
+
+      // Expect success since dependency is removed and approval is present
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.conclusion).toBe('success');
+          expect(body.output.title).toBe('MergeGuard: requirements satisfied');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: '1',
+        name: 'pull_request',
+        payload: prEditedRemoveDep as any,
       });
 
       expect(checkCreate.isDone()).toBe(true);

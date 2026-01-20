@@ -1,4 +1,4 @@
-.PHONY: help start stop clean seed db-shell logs restart db-reset build test
+.PHONY: help start stop clean seed db-shell logs restart db-reset build test smoke-tests
 
 # Database connection (can be overridden via environment variables)
 # Note: We don't include .env here to avoid corrupting PRIVATE_KEY
@@ -115,3 +115,96 @@ test: ## Run tests
 
 dev: ## Start in development mode (alias for start)
 	@$(MAKE) start
+
+smoke-tests: ## Run smoke tests against the PR branch
+	@echo "$(GREEN)Running smoke tests...$(NC)"
+	@# Verify gh CLI is available and authenticated
+	@if ! command -v gh &> /dev/null; then \
+		echo "$(RED)ERROR: gh CLI is required. Install with: brew install gh$(NC)"; \
+		exit 1; \
+	fi
+	@if ! gh auth status &> /dev/null; then \
+		echo "$(RED)ERROR: gh CLI not authenticated. Run: gh auth login$(NC)"; \
+		exit 1; \
+	fi
+	@# Get current branch and verify PR exists
+	@CURRENT_BRANCH=$$(git rev-parse --abbrev-ref HEAD); \
+	LOCAL_HEAD=$$(git rev-parse HEAD); \
+	echo "$(YELLOW)Current branch: $$CURRENT_BRANCH$(NC)"; \
+	echo "$(YELLOW)Local HEAD: $$LOCAL_HEAD$(NC)"; \
+	\
+	echo "$(YELLOW)Checking for open PR on branch $$CURRENT_BRANCH...$(NC)"; \
+	PR_JSON=$$(gh pr view --json number,headRefOid 2>/dev/null) || { \
+		echo "$(RED)ERROR: No open PR found for branch $$CURRENT_BRANCH$(NC)"; \
+		exit 1; \
+	}; \
+	\
+	PR_NUMBER=$$(echo "$$PR_JSON" | jq -r '.number'); \
+	PR_HEAD=$$(echo "$$PR_JSON" | jq -r '.headRefOid'); \
+	echo "$(GREEN)Found PR #$$PR_NUMBER$(NC)"; \
+	echo "$(YELLOW)PR HEAD: $$PR_HEAD$(NC)"; \
+	\
+	if [ "$$LOCAL_HEAD" != "$$PR_HEAD" ]; then \
+		echo "$(RED)ERROR: Local HEAD does not match PR HEAD$(NC)"; \
+		echo "$(YELLOW)Local:  $$LOCAL_HEAD$(NC)"; \
+		echo "$(YELLOW)Remote: $$PR_HEAD$(NC)"; \
+		echo "$(YELLOW)Please push your commits or pull the latest changes$(NC)"; \
+		exit 1; \
+	fi; \
+	echo "$(GREEN)Local HEAD matches PR HEAD ✓$(NC)"; \
+	\
+	echo "$(YELLOW)Setting pending status...$(NC)"; \
+	gh api repos/MergeGuard/mergeguard-app/statuses/$$PR_HEAD \
+		-f state=pending \
+		-f context=smoke-tests \
+		-f description="Running smoke tests..." \
+		> /dev/null; \
+	echo "$(GREEN)Status set to pending$(NC)"; \
+	\
+	echo "$(YELLOW)Checking if app is running...$(NC)"; \
+	if ! pgrep -f "probot run" > /dev/null && ! pgrep -f "node.*index" > /dev/null; then \
+		echo "$(YELLOW)App not running, starting in background...$(NC)"; \
+		$(MAKE) start & \
+		sleep 5; \
+		echo "$(GREEN)App started$(NC)"; \
+	else \
+		echo "$(GREEN)App is already running$(NC)"; \
+	fi; \
+	\
+	echo "$(YELLOW)Dispatching smoke tests workflow...$(NC)"; \
+	gh workflow run smoke.yml --repo MergeGuard/mergeguard-app-smoke-tests --ref main; \
+	echo "$(GREEN)Workflow dispatched$(NC)"; \
+	\
+	echo "$(YELLOW)Waiting for workflow run to start...$(NC)"; \
+	sleep 3; \
+	\
+	RUN_ID=$$(gh run list --repo MergeGuard/mergeguard-app-smoke-tests --workflow smoke.yml --limit 1 --json databaseId --jq '.[0].databaseId'); \
+	if [ -z "$$RUN_ID" ]; then \
+		echo "$(RED)ERROR: Could not find workflow run$(NC)"; \
+		exit 1; \
+	fi; \
+	echo "$(GREEN)Found workflow run #$$RUN_ID$(NC)"; \
+	echo "$(YELLOW)View run at: https://github.com/MergeGuard/mergeguard-app-smoke-tests/actions/runs/$$RUN_ID$(NC)"; \
+	\
+	echo "$(YELLOW)Waiting for workflow to complete...$(NC)"; \
+	if gh run watch $$RUN_ID --repo MergeGuard/mergeguard-app-smoke-tests --exit-status; then \
+		echo "$(YELLOW)Setting success status...$(NC)"; \
+		gh api repos/MergeGuard/mergeguard-app/statuses/$$PR_HEAD \
+			-f state=success \
+			-f context=smoke-tests \
+			-f description="Smoke tests passed (run #$$RUN_ID)" \
+			-f target_url="https://github.com/MergeGuard/mergeguard-app-smoke-tests/actions/runs/$$RUN_ID" \
+			> /dev/null; \
+		echo "$(GREEN)✓ Smoke tests passed!$(NC)"; \
+	else \
+		echo "$(YELLOW)Setting failure status...$(NC)"; \
+		gh api repos/MergeGuard/mergeguard-app/statuses/$$PR_HEAD \
+			-f state=failure \
+			-f context=smoke-tests \
+			-f description="Smoke tests failed (run #$$RUN_ID)" \
+			-f target_url="https://github.com/MergeGuard/mergeguard-app-smoke-tests/actions/runs/$$RUN_ID" \
+			> /dev/null; \
+		echo "$(RED)✗ Smoke tests failed!$(NC)"; \
+		echo "$(YELLOW)View details: https://github.com/MergeGuard/mergeguard-app-smoke-tests/actions/runs/$$RUN_ID$(NC)"; \
+		exit 1; \
+	fi
