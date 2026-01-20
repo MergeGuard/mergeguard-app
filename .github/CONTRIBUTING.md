@@ -72,7 +72,34 @@ yarn lint
 
 # 4. Architecture is still correct
 # Review: Does your change follow docs/architecture.md?
+
+# 5. (Optional) Run smoke tests against your PR
+# Requires gh CLI: brew install gh && gh auth login
+make smoke-tests
 ```
+
+### Smoke Tests
+
+The `make smoke-tests` command runs end-to-end integration tests:
+
+**What it does:**
+1. Verifies you're on a branch with an open PR
+2. Checks your local HEAD matches the PR's head commit  
+3. Ensures the MergeGuard app is running
+4. Triggers the [smoke test suite](https://github.com/MergeGuard/mergeguard-app-smoke-tests)
+5. Reports pass/fail as a commit status on your PR
+
+**Requirements:**
+- GitHub CLI authenticated (`brew install gh && gh auth login`)
+- `jq` command-line tool (`brew install jq` on macOS)
+- Your local commits must be pushed to the PR branch
+
+**When to run:**
+- Before requesting review on complex changes
+- After making changes to core PR evaluation logic
+- To verify end-to-end functionality
+
+See `make help` for all available development tasks.
 
 ### Test Requirements
 

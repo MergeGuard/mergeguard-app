@@ -8,13 +8,14 @@ import { ConfigService } from '../app-config';
 /**
  * Pull request events that trigger MergeGuard evaluation.
  * Only includes events that affect merge readiness (code changes, PR state, etc.)
- * Excludes events like 'labeled', 'assigned', 'edited' to reduce unnecessary processing.
+ * Excludes events like 'labeled', 'assigned' to reduce unnecessary processing.
  */
 const PULL_REQUEST_EVENTS = [
   'pull_request.opened',
   'pull_request.reopened',
   'pull_request.synchronize', // New commits pushed
   'pull_request.ready_for_review', // Draft -> Ready
+  'pull_request.edited', // PR description or title edited (filtered in handler)
 ] as const;
 
 /**

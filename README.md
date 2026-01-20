@@ -151,6 +151,31 @@ yarn build
 
 # Start in dev mode
 yarn dev
+
+# Run smoke tests (requires gh CLI)
+make smoke-tests
+```
+
+See the [Makefile](Makefile) for additional development tasks like `make start`, `make seed`, and `make db-reset`.
+
+### Smoke Tests
+
+The `make smoke-tests` command runs end-to-end tests against your PR:
+
+1. Verifies you're on a branch with an open PR
+2. Checks local HEAD matches the PR's head commit
+3. Ensures the app is running (starts it if needed)
+4. Triggers smoke tests in [mergeguard-app-smoke-tests](https://github.com/MergeGuard/mergeguard-app-smoke-tests)
+5. Reports results as a commit status on your PR
+
+**Requirements:**
+- GitHub CLI (`brew install gh`) authenticated with `gh auth login`
+- `jq` installed (`brew install jq` on macOS)
+- Local HEAD must match PR head (push all commits first)
+
+**Usage:**
+```bash
+make smoke-tests
 ```
 
 ## Configuration Validation

@@ -1,5 +1,5 @@
 import { Context } from 'probot';
-import { ApprovalResult, MergeResult, CheckStatus } from '../shared/types';
+import { ApprovalResult, MergeResult, CheckStatus, PullRequestMergeState, MergeableState } from '../shared/types';
 import { Logger } from '../logger';
 
 type Octokit = Context['octokit'];
@@ -281,6 +281,42 @@ export class GitHubClient {
       pull_number,
     });
     return data;
+  }
+
+  /**
+   * Get the merge state of a pull request.
+   * This fetches the PR to check if GitHub indicates it's blocked by branch protection.
+   * 
+   * Note: GitHub's `mergeable` and `mergeable_state` fields may be null immediately after
+   * creating/updating a PR while GitHub computes them. In that case, we return unknown state.
+   */
+  async getPullRequestMergeState(
+    owner: string,
+    repo: string,
+    pull_number: number,
+  ): Promise<PullRequestMergeState> {
+    const { data: pr } = await this.octokit.rest.pulls.get({
+      owner,
+      repo,
+      pull_number,
+    });
+
+    const mergeable = pr.mergeable;
+    const mergeableState = pr.mergeable_state as MergeableState | null;
+
+    // PR is blocked by protection if:
+    // - mergeable is explicitly false, OR
+    // - mergeable_state is 'blocked' (branch protection preventing merge)
+    // Note: 'unstable' means checks are running/failing, 'dirty' means conflicts
+    const blockedByProtection = 
+      mergeable === false || 
+      mergeableState === 'blocked';
+
+    return {
+      mergeable,
+      mergeableState,
+      blockedByProtection,
+    };
   }
 
   /**

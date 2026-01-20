@@ -40,3 +40,16 @@ export interface CheckStatus {
   status: 'queued' | 'in_progress' | 'completed';
   conclusion?: 'success' | 'failure' | 'neutral' | 'cancelled' | 'skipped' | 'timed_out' | 'action_required';
 }
+
+/**
+ * GitHub's merge state for a pull request.
+ * Used to determine if branch protection is blocking the merge.
+ */
+export type MergeableState = 'clean' | 'dirty' | 'blocked' | 'behind' | 'unstable' | 'unknown' | 'draft';
+
+export interface PullRequestMergeState {
+  mergeable: boolean | null;
+  mergeableState: MergeableState | null;
+  /** True if GitHub indicates the PR is blocked by branch protection */
+  blockedByProtection: boolean;
+}

@@ -10,6 +10,8 @@ import pullRequestOpened from './fixtures/pull_request.opened.json';
 import pullRequestOpenedSmall from './fixtures/pull_request.opened.small-change.json';
 import pullRequestOpenedInfra from './fixtures/pull_request.opened.infra-change.json';
 import pullRequestOpenedDependabot from './fixtures/pull_request.opened.dependabot.json';
+import pullRequestEditedBody from './fixtures/pull_request.edited.body.json';
+import pullRequestEditedTitle from './fixtures/pull_request.edited.title.json';
 
 // Create a silent logger to prevent open handles from pino streams
 const silentLogger = pino({ level: 'silent' });
@@ -831,6 +833,127 @@ rules:
     });
   });
 
+  describe('PR Edited Event Handling', () => {
+    const config = `
+rules:
+  - name: "Default rule"
+    require:
+      approvals: 1
+`;
+
+    it('re-evaluates when PR body is edited to add dependency', async () => {
+      mockConfigFound(config);
+
+      // Mock listFiles
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/app.ts', additions: 10, deletions: 5 }]);
+
+      mockCheckRuns('abc123def456');
+      mockCommentOperations();
+      mockPRList([]);
+
+      // Mock GET for dependency PR #123
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/123')
+        .reply(200, {
+          number: 123,
+          title: 'Parent PR',
+          state: 'open',
+          merged_at: null,
+          head: { ref: 'parent-branch' },
+        });
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/reviews')
+        .query(true)
+        .reply(200, []);
+
+      // Expect action_required with dependency message
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.name).toBe('MergeGuard');
+          expect(body.conclusion).toBe('action_required');
+          expect(body.output.title).toBe('MergeGuard: waiting for #123 to merge');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: '1',
+        name: 'pull_request',
+        payload: pullRequestEditedBody as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
+
+    it('skips evaluation when only PR title is edited', async () => {
+      mockConfigFound(config);
+
+      // Should NOT call any GitHub APIs for evaluation since title change is irrelevant
+      // No nock mocks = any API calls will fail the test
+
+      await probot.receive({
+        id: '1',
+        name: 'pull_request',
+        payload: pullRequestEditedTitle as any,
+      });
+
+      // Test passes if no API calls were made (nock will error if unexpected calls happen)
+    });
+
+    it('re-evaluates when PR body is edited to remove dependency', async () => {
+      mockConfigFound(config);
+
+      // PR body edited from "Depends on #123" to regular text (no dependency)
+      const prEditedRemoveDep = {
+        ...pullRequestEditedBody,
+        pull_request: {
+          ...pullRequestEditedBody.pull_request,
+          body: 'This PR adds a new feature', // No dependency
+        },
+        changes: {
+          body: {
+            from: 'This PR adds a new feature\n\nDepends on #123',
+          },
+        },
+      };
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/app.ts', additions: 10, deletions: 5 }]);
+
+      mockCheckRuns('abc123def456');
+      mockCommentOperations();
+      mockPRList([]);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/1/reviews')
+        .query(true)
+        .reply(200, [{ id: 1, user: { login: 'reviewer1' }, state: 'APPROVED' }]);
+
+      // Expect success since dependency is removed and approval is present
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.conclusion).toBe('success');
+          expect(body.output.title).toBe('MergeGuard: requirements satisfied');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: '1',
+        name: 'pull_request',
+        payload: prEditedRemoveDep as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
+  });
+
   describe('Parent PR Merge Re-evaluation', () => {
     const config = `
 rules:
@@ -1057,5 +1180,139 @@ rules:
 
       expect(checkCreate.isDone()).toBe(true);
     }, 10000);
+  });
+
+  describe('Auto-approve behavior', () => {
+    it('does NOT auto-approve when rule has autoMerge but not autoApprove', async () => {
+      const config = `
+rules:
+  - name: "Default policy"
+    description: "Default rule with autoMerge but NOT autoApprove."
+    require:
+      approvals: 1
+    action:
+      autoMerge:
+        requireChecks: true
+`;
+      mockConfigFound(config);
+
+      // Mock listFiles
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/utils.ts', additions: 2, deletions: 1 }]);
+
+      // Mock listReviews - has a human approval (to satisfy requirements)
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/reviews')
+        .query(true)
+        .reply(200, [{ id: 1, user: { login: 'human-reviewer' }, state: 'APPROVED' }]);
+
+      // Mock PR list for stacked PR detection
+      mockPRList([]);
+
+      // Mock check runs
+      mockCheckRuns('small123abc', [
+        { id: 1, name: 'ci', status: 'completed', conclusion: 'success' },
+      ]);
+      mockCommentOperations();
+
+      // MergeGuard should NOT call createReview to approve
+      // If it did, this would be an unexpected request and nock would fail
+      // We explicitly do NOT mock pulls.createReview
+
+      // Expect success check (requirements met via human approval)
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.name).toBe('MergeGuard');
+          expect(body.conclusion).toBe('success');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      // Mock for auto-merge attempt (since autoMerge is configured)
+      // First, get merge state
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2')
+        .reply(200, { mergeable: true, mergeable_state: 'clean' });
+      
+      // Then merge attempt
+      nock('https://api.github.com')
+        .put('/repos/test-owner/test-repo/pulls/2/merge')
+        .reply(200, { merged: true });
+
+      await probot.receive({
+        id: '10',
+        name: 'pull_request',
+        payload: pullRequestOpenedSmall as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+      // If we get here without nock complaining about unexpected requests,
+      // then autoApprove was NOT triggered (no createReview call)
+    });
+
+    it('DOES auto-approve when rule has autoApprove: true', async () => {
+      const config = `
+rules:
+  - name: "Auto-approve rule"
+    description: "Rule with autoApprove enabled."
+    if:
+      maxLocChanged: 10
+    action:
+      autoApprove: true
+`;
+      mockConfigFound(config);
+
+      // Mock listFiles
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/utils.ts', additions: 2, deletions: 1 }]);
+
+      // Mock listReviews - no approvals yet
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/reviews')
+        .query(true)
+        .reply(200, []);
+
+      // Mock PR list for stacked PR detection
+      mockPRList([]);
+
+      // Mock check runs
+      mockCheckRuns('small123abc');
+      mockCommentOperations();
+
+      // Expect success check (autoApprove satisfied the requirement)
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.name).toBe('MergeGuard');
+          expect(body.conclusion).toBe('success');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      // Mock get authenticated app for bot username
+      nock('https://api.github.com')
+        .get('/app')
+        .reply(200, { slug: 'mergeguard' });
+
+      // MergeGuard SHOULD call createReview to approve
+      const approveCall = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/pulls/2/reviews', (body: any) => {
+          expect(body.event).toBe('APPROVE');
+          return true;
+        })
+        .reply(200, { id: 1 });
+
+      await probot.receive({
+        id: '11',
+        name: 'pull_request',
+        payload: pullRequestOpenedSmall as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+      expect(approveCall.isDone()).toBe(true);
+    });
   });
 });
