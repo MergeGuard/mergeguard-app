@@ -106,7 +106,8 @@ export async function handlePullRequest(
   logEvaluationContext(context, prIdentifier, prContext);
 
   // Get check status before evaluating rules to support required checks
-  const checkStatus = await getCheckStatus(context, pr.head.sha);
+  // Pass the PR object to extract merge state without an extra API call
+  const checkStatus = await getCheckStatus(context, pr);
 
   const allEvaluations = evaluateRules(config.rules, prContext, checkStatus);
   const evaluations = filterByPriority(allEvaluations);
@@ -117,8 +118,11 @@ export async function handlePullRequest(
 
   // Check if there's an unmerged stacked PR dependency
   const hasUnmergedDependency = prContext.stackedPRDependency && !prContext.stackedPRDependency.merged;
+  
+  // Check if GitHub's branch protection is blocking the merge (e.g., pending/missing required checks)
+  const isBlockedByBranchProtection = checkStatus.mergeState?.blockedByProtection ?? false;
 
-  const conclusion: CheckConclusion = (unmetRules.length > 0 || hasUnmergedDependency) ? 'action_required' : 'success';
+  const conclusion: CheckConclusion = (unmetRules.length > 0 || hasUnmergedDependency || isBlockedByBranchProtection) ? 'action_required' : 'success';
   
   // Create specific title based on blocking reason
   let title: string;
@@ -126,6 +130,9 @@ export async function handlePullRequest(
     title = 'MergeGuard: requirements satisfied';
   } else if (hasUnmergedDependency) {
     title = `MergeGuard: waiting for #${prContext.stackedPRDependency!.number} to merge`;
+  } else if (isBlockedByBranchProtection && unmetRules.length === 0) {
+    // Branch protection is the only blocker (MergeGuard rules are satisfied)
+    title = 'MergeGuard: blocked by branch protection';
   } else {
     // Determine if the issue is approvals, checks, or both
     const hasApprovalIssues = unmetRules.some((e) => 
@@ -139,6 +146,8 @@ export async function handlePullRequest(
       title = 'MergeGuard: requirements pending';
     } else if (hasCheckIssues) {
       title = 'MergeGuard: checks pending';
+    } else if (isBlockedByBranchProtection) {
+      title = 'MergeGuard: requirements pending';
     } else {
       title = 'MergeGuard: approvals pending';
     }
@@ -323,17 +332,50 @@ function buildSummaryLines(evaluations: RuleEvaluation[], prContext: PullRequest
 }
 
 /**
- * Get the status of all checks for the PR.
+ * Extended check status that includes GitHub's merge state.
+ */
+export interface ExtendedCheckStatus {
+  passing: number;
+  total: number;
+  checks: any[];
+  /** GitHub's merge state - indicates if branch protection is blocking */
+  mergeState?: {
+    mergeable: boolean | null;
+    mergeableState: string | null;
+    blockedByProtection: boolean;
+  };
+}
+
+/**
+ * Get the status of all checks for the PR, including GitHub's merge state.
+ * Extracts merge state directly from the PR object to avoid an extra API call.
  */
 async function getCheckStatus(
   context: Context<'pull_request'>,
-  headSha: string,
-): Promise<{ passing: number; total: number; checks: any[] }> {
+  pr: Context<'pull_request'>['payload']['pull_request'],
+): Promise<ExtendedCheckStatus> {
   const owner = context.payload.repository.owner.login;
   const repo = context.payload.repository.name;
 
   const githubClient = new GitHubClient(context.octokit, context.log);
-  const checkRuns = await githubClient.getCheckRuns(owner, repo, headSha);
+  const checkRuns = await githubClient.getCheckRuns(owner, repo, pr.head.sha);
+
+  // Extract merge state directly from the PR object (no extra API call needed)
+  const mergeable = (pr as any).mergeable as boolean | null;
+  const mergeableState = (pr as any).mergeable_state as string | null;
+  
+  // PR is blocked by protection if:
+  // - mergeable is explicitly false, OR
+  // - mergeable_state is 'blocked' (branch protection preventing merge)
+  const blockedByProtection = 
+    mergeable === false || 
+    mergeableState === 'blocked';
+
+  const mergeState = {
+    mergeable,
+    mergeableState,
+    blockedByProtection,
+  };
 
   // Exclude MergeGuard's own check
   const relevantChecks = checkRuns.filter((check) => check.name !== 'MergeGuard');
@@ -356,5 +398,6 @@ async function getCheckStatus(
     passing: passingCount,
     total: checks.length,
     checks,
+    mergeState,
   };
 }
