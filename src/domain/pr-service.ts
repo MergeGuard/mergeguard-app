@@ -111,16 +111,35 @@ export class PullRequestService {
     if (requireChecks) {
       // Use provided checkStatus if available, otherwise fetch fresh data
       let checksPassing: boolean;
+      let checksExist: boolean;
+      
       if (checkStatus) {
-        // All checks must be passing
-        checksPassing = checkStatus.checks.every((check) => check.passing);
+        // Ensure at least one check exists - otherwise workflows haven't started yet
+        checksExist = checkStatus.checks.length > 0;
+        // All checks must be passing (and there must be at least one)
+        checksPassing = checksExist && checkStatus.checks.every((check) => check.passing);
       } else {
-        checksPassing = await this.githubClient.areChecksPassing(
+        const checks = await this.githubClient.getCheckRuns(owner, repo, headSha);
+        const relevantChecks = checks.filter((c) => c.name !== 'MergeGuard');
+        checksExist = relevantChecks.length > 0;
+        checksPassing = checksExist && await this.githubClient.areChecksPassing(
           owner,
           repo,
           headSha,
           ['MergeGuard'], // Exclude our own check
         );
+      }
+
+      if (!checksExist) {
+        this.logger.info(
+          prIdentifier,
+          'No status checks found yet (workflows may not have started), skipping auto-merge',
+        );
+        return {
+          success: false,
+          merged: false,
+          message: 'Waiting for status checks to be created',
+        };
       }
 
       if (!checksPassing) {
