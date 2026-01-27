@@ -259,31 +259,35 @@ async function detectStackedPRDependency(
  * - "Bump X from 1.0.0 to 1.1.0" (minor)
  * - "Bump X from 1.0.0 to 2.0.0" (major)
  * - "Update X requirement from ~1.0 to ~1.1" (minor)
+ * - "Bump X from 5.0.0-beta.25 to 5.0.0-beta.30" (patch - pre-release bump)
  */
 export function detectSemverLevel(title: string): SemverLevel | null {
   // Match patterns like:
   // - "from 1.2.3 to 4.5.6" (full semver)
   // - "from ~1.2 to ~1.3" (with range specifiers)
   // - "from 4 to 6" (major version only, common in GitHub Actions)
-  const versionPattern = /from\s+[~^]?(\d+)(?:\.(\d+))?(?:\.(\d+))?\s+to\s+[~^]?(\d+)(?:\.(\d+))?(?:\.(\d+))?/i;
+  // - "from 5.0.0-beta.25 to 5.0.0-beta.30" (pre-release versions)
+  const versionPattern = /from\s+[~^]?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([a-zA-Z0-9.-]+))?\s+to\s+[~^]?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([a-zA-Z0-9.-]+))?/i;
   const match = title.match(versionPattern);
 
   if (!match) {
     return null;
   }
 
-  const [, fromMajor, fromMinor = '0', fromPatch = '0', toMajor, toMinor = '0', toPatch = '0'] = match;
+  const [, fromMajor, fromMinor = '0', fromPatch = '0', fromPrerelease, toMajor, toMinor = '0', toPatch = '0', toPrerelease] = match;
 
   const from = {
     major: parseInt(fromMajor, 10),
     minor: parseInt(fromMinor, 10),
     patch: parseInt(fromPatch, 10),
+    prerelease: fromPrerelease || null,
   };
 
   const to = {
     major: parseInt(toMajor, 10),
     minor: parseInt(toMinor, 10),
     patch: parseInt(toPatch, 10),
+    prerelease: toPrerelease || null,
   };
 
   // Determine the level of change
@@ -294,6 +298,10 @@ export function detectSemverLevel(title: string): SemverLevel | null {
     return 'minor';
   }
   if (to.patch !== from.patch) {
+    return 'patch';
+  }
+  // If major.minor.patch are the same but pre-release changed, treat as patch
+  if (from.prerelease !== to.prerelease) {
     return 'patch';
   }
 

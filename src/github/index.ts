@@ -149,5 +149,60 @@ export async function initializeGitHubApp(app: Probot, configService: ConfigServ
     }
   }, 'check_suite.completed'));
 
+  // Re-evaluate when commit statuses change (older Status API, used by some CI tools)
+  // This complements check_suite.completed for the Status API
+  app.on('status', withOrgValidation(validationService, async (context) => {
+    // Only react to success or failure states (ignore pending to reduce noise)
+    const state = context.payload.state;
+    if (state !== 'success' && state !== 'failure') {
+      context.log.debug({ state, context: context.payload.context }, 'Ignoring non-terminal status event');
+      return;
+    }
+
+    const sha = context.payload.sha;
+    const owner = context.payload.repository.owner.login;
+    const repo = context.payload.repository.name;
+
+    context.log.info(
+      { sha, state, context: context.payload.context },
+      'Commit status changed, looking for associated PRs'
+    );
+
+    // Use the commits API to directly find PRs associated with this SHA
+    // This is more efficient than listing all open PRs and filtering
+    const { data: pullRequests } = await context.octokit.rest.repos.listPullRequestsAssociatedWithCommit({
+      owner,
+      repo,
+      commit_sha: sha,
+    });
+
+    // Filter to only open PRs (the API returns all states)
+    const openPRs = pullRequests.filter((pr: { state: string }) => pr.state === 'open');
+
+    if (openPRs.length === 0) {
+      context.log.debug({ sha }, 'No open PRs found for this commit');
+      return;
+    }
+
+    for (const pr of openPRs) {
+      context.log.info(
+        { pr: pr.number, state, context: context.payload.context },
+        'Status changed, re-evaluating PR'
+      );
+
+      // Create a synthetic pull_request event context
+      const syntheticContext = {
+        ...context,
+        payload: {
+          ...context.payload,
+          action: 'synchronize' as const,
+          pull_request: pr,
+        },
+      };
+
+      await handlePullRequest(syntheticContext as any, validationService);
+    }
+  }, 'status'));
+
   app.log.info('MergeGuard GitHub app initialized');
 }
