@@ -17,6 +17,20 @@ export async function handlePullRequest(
   const pr = context.payload.pull_request;
   const prIdentifier = createPullRequestIdentifier(context);
 
+  // For edited events, only process if the body (description) changed
+  // This is important for dependency detection (Depends on #123)
+  if (context.payload.action === 'edited') {
+    const changes = (context.payload as any).changes;
+    const bodyChanged = changes?.body?.from !== undefined;
+    
+    if (!bodyChanged) {
+      context.log.debug(prIdentifier, 'PR edited but body unchanged - skipping evaluation');
+      return;
+    }
+    
+    context.log.info(prIdentifier, 'PR description edited - re-evaluating for dependency changes');
+  }
+
   context.log.info(prIdentifier, 'Processing pull request event');
   logPullRequestDetails(context, prIdentifier);
 
@@ -70,6 +84,29 @@ export async function handlePullRequest(
       },
       'PR tracked in database'
     );
+
+    // Check if organization has exceeded their plan limit
+    const currentUsage = await validationService.getCurrentUsage(org.id);
+    if (currentUsage > org.pr_limit) {
+      context.log.info(
+        { ...prIdentifier, currentUsage, pr_limit: org.pr_limit, plan: org.plan },
+        'Organization exceeded PR limit'
+      );
+
+      // Post limit exceeded message (only once per PR)
+      const githubClient = new GitHubClient(context.octokit, context.log);
+      const prService = new PullRequestService(githubClient, context.log);
+      await prService.postLimitExceededMessageIfNeeded(
+        context.payload.repository.owner.login,
+        context.payload.repository.name,
+        pr.number,
+        currentUsage,
+        org.pr_limit,
+        prIdentifier
+      );
+
+      // Note: We don't return here - we still process the PR, but with a warning
+    }
   }
 
   const config = await loadMergeGuardConfig(context);
@@ -92,7 +129,8 @@ export async function handlePullRequest(
   logEvaluationContext(context, prIdentifier, prContext);
 
   // Get check status before evaluating rules to support required checks
-  const checkStatus = await getCheckStatus(context, pr.head.sha);
+  // Pass the PR object to extract merge state without an extra API call
+  const checkStatus = await getCheckStatus(context, pr);
 
   const allEvaluations = evaluateRules(config.rules, prContext, checkStatus);
   const evaluations = filterByPriority(allEvaluations);
@@ -103,17 +141,39 @@ export async function handlePullRequest(
 
   // Check if there's an unmerged stacked PR dependency
   const hasUnmergedDependency = prContext.stackedPRDependency && !prContext.stackedPRDependency.merged;
+  
+  // Check if GitHub's branch protection is blocking the merge (e.g., pending/missing required checks)
+  const isBlockedByBranchProtection = checkStatus.mergeState?.blockedByProtection ?? false;
 
-  const conclusion: CheckConclusion = (unmetRules.length > 0 || hasUnmergedDependency) ? 'action_required' : 'success';
+  const conclusion: CheckConclusion = (unmetRules.length > 0 || hasUnmergedDependency || isBlockedByBranchProtection) ? 'action_required' : 'success';
   
   // Create specific title based on blocking reason
   let title: string;
   if (conclusion === 'success') {
-    title = 'MergeGuard: approvals satisfied';
+    title = 'MergeGuard: requirements satisfied';
   } else if (hasUnmergedDependency) {
     title = `MergeGuard: waiting for #${prContext.stackedPRDependency!.number} to merge`;
+  } else if (isBlockedByBranchProtection && unmetRules.length === 0) {
+    // Branch protection is the only blocker (MergeGuard rules are satisfied)
+    title = 'MergeGuard: blocked by branch protection';
   } else {
-    title = 'MergeGuard: approvals pending';
+    // Determine if the issue is approvals, checks, or both
+    const hasApprovalIssues = unmetRules.some((e) => 
+      e.approvalsRequired > e.approvalsReceived
+    );
+    const hasCheckIssues = unmetRules.some((e) => 
+      e.unmetReasons.some((r) => r.toLowerCase().includes('check'))
+    );
+    
+    if (hasApprovalIssues && hasCheckIssues) {
+      title = 'MergeGuard: requirements pending';
+    } else if (hasCheckIssues) {
+      title = 'MergeGuard: checks pending';
+    } else if (isBlockedByBranchProtection) {
+      title = 'MergeGuard: requirements pending';
+    } else {
+      title = 'MergeGuard: approvals pending';
+    }
   }
   const summaryLines = buildSummaryLines(evaluations, prContext);
 
@@ -170,10 +230,11 @@ async function executeActions(
   const pull_number = context.payload.pull_request.number;
   const headSha = context.payload.pull_request.head.sha;
 
-  // Auto-approve if configured
-  const autoApproveRules = matchedRules.filter((e) => e.rule.action?.autoApprove);
+  // Auto-approve if configured (explicit === true check to avoid truthy issues)
+  const autoApproveRules = matchedRules.filter((e) => e.rule.action?.autoApprove === true);
   if (autoApproveRules.length > 0) {
     const ruleNames = autoApproveRules.map((e) => e.rule.name);
+    context.log.info({ ruleNames }, 'Executing auto-approve for matched rules');
     await prService.autoApprovePullRequest(owner, repo, pull_number, ruleNames, prIdentifier, prContext.approvals);
   }
 
@@ -222,18 +283,28 @@ function logEvaluationContext(
   prIdentifier: { repo: string; pull_number: number; action: string },
   prContext: PullRequestContext,
 ): void {
-  context.log.debug(
+  // Log key metrics at info level for easier debugging
+  context.log.info(
     {
       ...prIdentifier,
       totalLocChanged: prContext.totalLocChanged,
       filesCount: prContext.files.length,
+      author: prContext.author,
+      approvalsCount: prContext.approvals.size,
+    },
+    'PR context evaluated',
+  );
+  
+  // Log detailed info at debug level
+  context.log.debug(
+    {
+      ...prIdentifier,
       files: prContext.files,
       labels: prContext.labels,
-      author: prContext.author,
       approvals: Array.from(prContext.approvals),
       semverLevel: prContext.semverLevel,
     },
-    'Evaluation context built',
+    'Evaluation context details',
   );
 }
 
@@ -295,17 +366,50 @@ function buildSummaryLines(evaluations: RuleEvaluation[], prContext: PullRequest
 }
 
 /**
- * Get the status of all checks for the PR.
+ * Extended check status that includes GitHub's merge state.
+ */
+export interface ExtendedCheckStatus {
+  passing: number;
+  total: number;
+  checks: any[];
+  /** GitHub's merge state - indicates if branch protection is blocking */
+  mergeState?: {
+    mergeable: boolean | null;
+    mergeableState: string | null;
+    blockedByProtection: boolean;
+  };
+}
+
+/**
+ * Get the status of all checks for the PR, including GitHub's merge state.
+ * Extracts merge state directly from the PR object to avoid an extra API call.
  */
 async function getCheckStatus(
   context: Context<'pull_request'>,
-  headSha: string,
-): Promise<{ passing: number; total: number; checks: any[] }> {
+  pr: Context<'pull_request'>['payload']['pull_request'],
+): Promise<ExtendedCheckStatus> {
   const owner = context.payload.repository.owner.login;
   const repo = context.payload.repository.name;
 
   const githubClient = new GitHubClient(context.octokit, context.log);
-  const checkRuns = await githubClient.getCheckRuns(owner, repo, headSha);
+  const checkRuns = await githubClient.getCheckRuns(owner, repo, pr.head.sha);
+
+  // Extract merge state directly from the PR object (no extra API call needed)
+  const mergeable = (pr as any).mergeable as boolean | null;
+  const mergeableState = (pr as any).mergeable_state as string | null;
+  
+  // PR is blocked by protection if:
+  // - mergeable is explicitly false, OR
+  // - mergeable_state is 'blocked' (branch protection preventing merge)
+  const blockedByProtection = 
+    mergeable === false || 
+    mergeableState === 'blocked';
+
+  const mergeState = {
+    mergeable,
+    mergeableState,
+    blockedByProtection,
+  };
 
   // Exclude MergeGuard's own check
   const relevantChecks = checkRuns.filter((check) => check.name !== 'MergeGuard');
@@ -328,5 +432,6 @@ async function getCheckStatus(
     passing: passingCount,
     total: checks.length,
     checks,
+    mergeState,
   };
 }

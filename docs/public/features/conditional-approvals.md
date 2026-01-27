@@ -67,7 +67,7 @@ require:
 
 ### Combined Requirements
 
-You can combine approval types:
+You can combine approval types. All requirements must be met, but **approvals overlap**:
 
 ```yaml
 require:
@@ -79,7 +79,11 @@ require:
 **Behavior:**
 - ✅ At least 3 total approvals
 - ✅ At least one from `platform-team`
-- ✅ `tech-lead` must approve (counts toward the 3)
+- ✅ At least one from `tech-lead`
+
+**Example:** If `tech-lead` is in `platform-team`, you still need 3 total approvals, but `tech-lead`'s approval satisfies both the user and team requirement.
+
+> 💡 **Note:** If you only need "one from each team" without a specific count, omit `approvals`—teams alone are sufficient.
 
 ---
 
@@ -97,13 +101,12 @@ Require cross-functional review for critical areas:
       - "k8s/**"
       - ".github/workflows/**"
   require:
-    approvals: 2
     teams:
-      - "platform-team"   # one member must approve
-      - "security-team"   # one member must approve
+      - "platform-team"
+      - "security-team"
 ```
 
-**Result:** Infrastructure changes need platform AND security team eyes, plus 2 total approvals.
+**Result:** Infrastructure changes need one approval from platform-team AND one from security-team (minimum 2 people, or 1 if someone is in both teams).
 
 ---
 
@@ -138,6 +141,8 @@ rules:
 - ≤300 LOC → 2 approvals  
 - \>300 LOC → 3 approvals
 
+> 💡 **Tip:** For more sophisticated scaling based on AI-detected complexity or risk, see [Dynamic Labels]({{ '/features/dynamic-labels' | relative_url }}) to auto-label PRs using workflows or tools like CodeRabbit and Qodo.
+
 ---
 
 ### 3. Emergency Label Triggers On-Call Team
@@ -150,14 +155,13 @@ Use labels to route to specific teams:
   if:
     labels: ["emergency"]
   require:
-    approvals: 1
     teams:
       - "on-call-team"
     users:
       - "incident-commander"
 ```
 
-**Result:** PRs with `emergency` label need on-call team + incident commander approval, bypassing normal 2-approval default.
+**Result:** PRs with `emergency` label need one on-call team member AND `incident-commander` specifically. If `incident-commander` is in `on-call-team`, only their approval is needed.
 
 ---
 
@@ -185,12 +189,11 @@ rules:
     if:
       paths: ["db/migrations/**"]
     require:
-      approvals: 2
       teams: ["backend-team", "platform-team"]
       users: ["dba-lead"]
 ```
 
-**Result:** Different teams review different areas, with database migrations requiring extra oversight.
+**Result:** Different teams review different areas. Database migrations require one backend-team member, one platform-team member, AND `dba-lead` specifically (approvals overlap—if `dba-lead` is in both teams, minimum 1 person needed).
 
 ---
 
@@ -229,12 +232,11 @@ Require release manager for version bumps:
     labels: ["release"]
     paths: ["package.json", "VERSION"]
   require:
-    approvals: 2
     users: ["release-manager"]
     teams: ["engineering-leads"]
 ```
 
-**Result:** Release PRs need release manager + one engineering lead.
+**Result:** Release PRs need `release-manager` AND one engineering lead. If `release-manager` is in `engineering-leads`, only their approval is needed.
 
 ---
 

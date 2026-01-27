@@ -55,6 +55,15 @@ export async function buildPullRequestContext(
     per_page: 100,
   });
 
+  // Calculate total LOC changed from actual file changes, not from webhook payload
+  // The webhook payload's pr.additions/deletions can be stale or inaccurate,
+  // especially for pull_request_review events or after force-pushes
+  const totalLocChanged = files.reduce(
+    (sum, file: { additions?: number; deletions?: number }) => 
+      sum + (file.additions ?? 0) + (file.deletions ?? 0),
+    0
+  );
+
   const approvals = await collectApprovals(context, owner, repo, pull_number);
   const teamApprovals = requiredTeams?.length
     ? await collectTeamApprovals(context, owner, requiredTeams, approvals)
@@ -64,7 +73,7 @@ export async function buildPullRequestContext(
   const stackedPRDependency = await detectStackedPRDependency(context, owner, repo, pr);
 
   return {
-    totalLocChanged: (pr.additions ?? 0) + (pr.deletions ?? 0),
+    totalLocChanged,
     files: files.map((file: { filename: string }) => file.filename),
     labels: (pr.labels || []).map((label: { name?: string } | string) =>
       typeof label === 'string' ? label : label.name || '',

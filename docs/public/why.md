@@ -16,17 +16,18 @@ GitHub provides powerful primitives for code review—CODEOWNERS, branch protect
 This creates challenges:
 
 ### 🔴 **Inflexible Review Requirements**
-- Can't require different reviewers based on what files changed
+- Can’t dynamically vary review requirements beyond static CODEOWNERS (e.g., by PR size, labels, author, risk).
 - No way to scale approval requirements with PR size
 - CODEOWNERS is all-or-nothing; can't do "at least one from team A AND team B"
 
 ### 💸 **Expensive CI Costs**
-- All required checks run on every PR, even when unnecessary
+- All required checks run on every PR, even when unnecessary. 
+  - “Always run the workflow, but skip jobs based on changed files”
 - Can't conditionally require expensive E2E tests based on file paths
 - Documentation changes trigger full test suites
 
 ### 🤖 **Manual Bot Management**
-- Dependabot/Renovate PRs need manual review even for patch updates
+- With protected branches, Dependabot/Renovate PRs often still need a human approval—even for patch updates—because required reviews.
 - No native way to auto-approve trusted automated PRs
 - Stacked PRs require manual merge ordering
 

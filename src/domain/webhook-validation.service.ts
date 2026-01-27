@@ -99,4 +99,12 @@ export class WebhookValidationService {
   async getOrganization(githubOrgId: number): Promise<Organization | null> {
     return this.orgRepo.findByGitHubId(githubOrgId);
   }
+
+  /**
+   * Get current month's PR usage for an organization.
+   * Used for enforcing plan limits.
+   */
+  async getCurrentUsage(orgId: string): Promise<number> {
+    return this.prRepo.countByOrgForCurrentMonth(orgId);
+  }
 }

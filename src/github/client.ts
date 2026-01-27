@@ -1,5 +1,5 @@
 import { Context } from 'probot';
-import { ApprovalResult, MergeResult, CheckStatus } from '../shared/types';
+import { ApprovalResult, MergeResult, CheckStatus, PullRequestMergeState, MergeableState } from '../shared/types';
 import { Logger } from '../logger';
 
 type Octokit = Context['octokit'];
@@ -151,24 +151,57 @@ export class GitHubClient {
   }
 
   /**
-   * Get all check runs for a specific commit.
+   * Get all check runs AND commit statuses for a specific commit.
+   * Combines both the Checks API (check runs) and Status API (commit statuses).
+   * Deduplicates by name, keeping only the most recent for each unique name.
    */
   async getCheckRuns(
     owner: string,
     repo: string,
     ref: string,
   ): Promise<CheckStatus[]> {
-    const { data } = await this.octokit.rest.checks.listForRef({
-      owner,
-      repo,
-      ref,
-    });
+    // Fetch both check runs and commit statuses in parallel
+    const [checkRunsResponse, statusesResponse] = await Promise.all([
+      this.octokit.rest.checks.listForRef({ owner, repo, ref }),
+      this.octokit.rest.repos.listCommitStatusesForRef({ owner, repo, ref }),
+    ]);
 
-    return data.check_runs.map((check) => ({
-      name: check.name,
-      status: check.status as 'queued' | 'in_progress' | 'completed',
-      conclusion: check.conclusion as any,
-    }));
+    // GitHub returns all check runs including historical ones.
+    // Deduplicate by name, keeping the most recent (by started_at or id).
+    // The API returns checks sorted by most recent first by default.
+    const latestByName = new Map<string, CheckStatus>();
+    
+    // Process check runs first
+    for (const check of checkRunsResponse.data.check_runs) {
+      // Only keep the first (most recent) check for each unique name
+      if (!latestByName.has(check.name)) {
+        latestByName.set(check.name, {
+          name: check.name,
+          status: check.status as 'queued' | 'in_progress' | 'completed',
+          conclusion: check.conclusion as any,
+        });
+      }
+    }
+
+    // Process commit statuses (older Status API)
+    // Statuses are also returned most recent first, so we only take the first for each context
+    for (const status of statusesResponse.data) {
+      const name = status.context; // Status API uses "context" instead of "name"
+      if (!latestByName.has(name)) {
+        // Map status state to check run format
+        // Status states: error, failure, pending, success
+        // Check run statuses: queued, in_progress, completed
+        // Check run conclusions: success, failure, neutral, cancelled, timed_out, action_required, skipped
+        const isCompleted = status.state !== 'pending';
+        latestByName.set(name, {
+          name,
+          status: isCompleted ? 'completed' : 'in_progress',
+          conclusion: isCompleted ? (status.state === 'success' ? 'success' : 'failure') : undefined,
+        });
+      }
+    }
+
+    return Array.from(latestByName.values());
   }
 
   /**
@@ -248,6 +281,42 @@ export class GitHubClient {
       pull_number,
     });
     return data;
+  }
+
+  /**
+   * Get the merge state of a pull request.
+   * This fetches the PR to check if GitHub indicates it's blocked by branch protection.
+   * 
+   * Note: GitHub's `mergeable` and `mergeable_state` fields may be null immediately after
+   * creating/updating a PR while GitHub computes them. In that case, we return unknown state.
+   */
+  async getPullRequestMergeState(
+    owner: string,
+    repo: string,
+    pull_number: number,
+  ): Promise<PullRequestMergeState> {
+    const { data: pr } = await this.octokit.rest.pulls.get({
+      owner,
+      repo,
+      pull_number,
+    });
+
+    const mergeable = pr.mergeable;
+    const mergeableState = pr.mergeable_state as MergeableState | null;
+
+    // PR is blocked by protection if:
+    // - mergeable is explicitly false, OR
+    // - mergeable_state is 'blocked' (branch protection preventing merge)
+    // Note: 'unstable' means checks are running/failing, 'dirty' means conflicts
+    const blockedByProtection = 
+      mergeable === false || 
+      mergeableState === 'blocked';
+
+    return {
+      mergeable,
+      mergeableState,
+      blockedByProtection,
+    };
   }
 
   /**
@@ -445,6 +514,74 @@ Please upgrade your plan to enable checks on this repository.`;
       return true;
     } catch (error) {
       this.logger?.error({ owner, repo, issue_number, error }, 'Failed to post upgrade message');
+      return false;
+    }
+  }
+
+  /**
+   * Find an existing MergeGuard limit exceeded comment on a PR.
+   * Looks for comments with the MergeGuard limit exceeded marker.
+   */
+  async findMergeGuardLimitExceededComment(
+    owner: string,
+    repo: string,
+    issue_number: number,
+  ): Promise<number | null> {
+    try {
+      const { data: comments } = await this.octokit.rest.issues.listComments({
+        owner,
+        repo,
+        issue_number,
+      });
+
+      const limitComment = comments.find(
+        (comment) => comment.body?.includes('<!-- mergeguard-limit-exceeded -->'),
+      );
+
+      return limitComment?.id ?? null;
+    } catch (error) {
+      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to find MergeGuard limit exceeded comment');
+      return null;
+    }
+  }
+
+  /**
+   * Post a limit exceeded message to a PR if not already posted.
+   * Returns true if the message was posted, false if it already existed.
+   */
+  async postLimitExceededMessageIfNeeded(
+    owner: string,
+    repo: string,
+    issue_number: number,
+    currentUsage: number,
+    limit: number,
+  ): Promise<boolean> {
+    try {
+      // Check if limit exceeded message already exists
+      const existingCommentId = await this.findMergeGuardLimitExceededComment(owner, repo, issue_number);
+      
+      if (existingCommentId) {
+        this.logger?.debug({ owner, repo, issue_number }, 'Limit exceeded message already exists');
+        return false;
+      }
+
+      // Post the limit exceeded message
+      const body = `<!-- mergeguard-limit-exceeded -->
+⚠️ **Your current MergeGuard subscription is above the limit (${currentUsage}/${limit}).**
+
+Please contact support@mergeguard.dev to upgrade your plan.`;
+
+      await this.octokit.rest.issues.createComment({
+        owner,
+        repo,
+        issue_number,
+        body,
+      });
+
+      this.logger?.info({ owner, repo, issue_number, currentUsage, limit }, 'Posted limit exceeded message');
+      return true;
+    } catch (error) {
+      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to post limit exceeded message');
       return false;
     }
   }

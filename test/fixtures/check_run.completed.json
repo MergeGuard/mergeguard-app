@@ -9,7 +9,7 @@
     "started_at": "2024-01-01T00:00:00Z",
     "completed_at": "2024-01-01T00:01:00Z",
     "output": {
-      "title": "MergeGuard: approvals satisfied",
+      "title": "MergeGuard: requirements satisfied",
       "summary": "Evaluated 1 rule(s). 1 matched.\nApprovals recorded: 1.",
       "text": null,
       "annotations_count": 0,

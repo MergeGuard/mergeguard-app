@@ -8,13 +8,14 @@ import { ConfigService } from '../app-config';
 /**
  * Pull request events that trigger MergeGuard evaluation.
  * Only includes events that affect merge readiness (code changes, PR state, etc.)
- * Excludes events like 'labeled', 'assigned', 'edited' to reduce unnecessary processing.
+ * Excludes events like 'labeled', 'assigned' to reduce unnecessary processing.
  */
 const PULL_REQUEST_EVENTS = [
   'pull_request.opened',
   'pull_request.reopened',
   'pull_request.synchronize', // New commits pushed
   'pull_request.ready_for_review', // Draft -> Ready
+  'pull_request.edited', // PR description or title edited (filtered in handler)
 ] as const;
 
 /**
@@ -59,7 +60,7 @@ function withOrgValidation(
  *
  * Enforces configurable review rules on pull requests.
  */
-export function initializeGitHubApp(app: Probot, configService: ConfigService): void {
+export async function initializeGitHubApp(app: Probot, configService: ConfigService): Promise<void> {
   const config = configService.getResolvedConfig();
   
   // Initialize database client if configured
@@ -73,6 +74,15 @@ export function initializeGitHubApp(app: Probot, configService: ConfigService): 
       app.log,
       config.database.maxConnections
     );
+    
+    // Test database connection and fail startup if unavailable
+    try {
+      await dbClient.testConnection();
+    } catch (error) {
+      app.log.error({ error }, 'Failed to connect to database during startup');
+      throw error; // Fail the app initialization
+    }
+    
     validationService = new WebhookValidationService(dbClient, app.log);
   } else {
     app.log.warn('Database not configured - organization validation disabled');

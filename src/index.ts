@@ -8,18 +8,16 @@ import { ConfigService } from './app-config';
  *
  * Orchestrates GitHub and Slack integrations.
  */
-export default function mergeGuardApp(app: Probot): void {
+export default async function mergeGuardApp(app: Probot): Promise<void> {
   // Initialize configuration service
   const configService = new ConfigService(undefined, app.log);
-  const config = configService.getResolvedConfig();
 
-  // Initialize GitHub app
-  initializeGitHubApp(app, configService);
+  // Initialize GitHub app (fails if DB connection unavailable)
+  await initializeGitHubApp(app, configService);
 
   // Initialize Slack integration (runs on separate port)
-  initializeSlack(app, configService).then((slackApp) => {
-    if (slackApp) {
-      app.log.info('Slack integration initialized');
-    }
-  });
+  const slackApp = await initializeSlack(app, configService);
+  if (slackApp) {
+    app.log.info('Slack integration initialized');
+  }
 }

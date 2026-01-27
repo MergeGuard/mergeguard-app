@@ -1121,4 +1121,183 @@ describe('evaluateRules', () => {
       expect(backendRule?.matched).toBe(true);
       expect(backendRule?.unmetReasons).toHaveLength(0);
     });
-  });});
+  });
+
+  describe('Wildcard check patterns', () => {
+    const wildcardRule: Rule = {
+      name: 'Terraform changes',
+      if: {
+        paths: ['terraform/**'],
+      },
+      require: {
+        approvals: 1,
+        checks: ['Terraform Cloud/**'], // Wildcard pattern
+      },
+    };
+
+    it('should match checks with wildcard patterns', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['terraform/main.tf'],
+        approvals: new Set(['reviewer1']),
+      });
+
+      const checkStatus = {
+        checks: [
+          { name: 'Terraform Cloud/project-a/workspace-1', status: 'completed', conclusion: 'success', passing: true },
+          { name: 'Terraform Cloud/project-b/workspace-2', status: 'completed', conclusion: 'success', passing: true },
+        ],
+      };
+
+      const [result] = evaluateRules([wildcardRule], context, checkStatus);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toHaveLength(0);
+    });
+
+    it('should report missing checks when no checks match wildcard', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['terraform/main.tf'],
+        approvals: new Set(['reviewer1']),
+      });
+
+      const checkStatus = {
+        checks: [
+          { name: 'other-check', status: 'completed', conclusion: 'success', passing: true },
+        ],
+      };
+
+      const [result] = evaluateRules([wildcardRule], context, checkStatus);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toContainEqual(
+        expect.stringContaining('Missing required checks: Terraform Cloud/**')
+      );
+    });
+
+    it('should report failed checks matching wildcard pattern', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['terraform/main.tf'],
+        approvals: new Set(['reviewer1']),
+      });
+
+      const checkStatus = {
+        checks: [
+          { name: 'Terraform Cloud/infra/prod', status: 'completed', conclusion: 'success', passing: true },
+          { name: 'Terraform Cloud/infra/staging', status: 'completed', conclusion: 'failure', passing: false },
+        ],
+      };
+
+      const [result] = evaluateRules([wildcardRule], context, checkStatus);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toContainEqual(
+        expect.stringContaining('Failed required checks: Terraform Cloud/infra/staging')
+      );
+    });
+
+    it('should report pending checks matching wildcard pattern', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['terraform/main.tf'],
+        approvals: new Set(['reviewer1']),
+      });
+
+      const checkStatus = {
+        checks: [
+          { name: 'Terraform Cloud/infra/prod', status: 'in_progress', conclusion: undefined, passing: false },
+        ],
+      };
+
+      const [result] = evaluateRules([wildcardRule], context, checkStatus);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toContainEqual(
+        expect.stringContaining('Pending required checks: Terraform Cloud/infra/prod')
+      );
+    });
+
+    it('should support multiple wildcard patterns', () => {
+      const multiWildcardRule: Rule = {
+        name: 'Multiple external checks',
+        if: {
+          paths: ['infra/**'],
+        },
+        require: {
+          checks: ['Terraform Cloud/**', 'Vercel*'],
+        },
+      };
+
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['infra/main.tf'],
+        approvals: new Set(['reviewer1']),
+      });
+
+      const checkStatus = {
+        checks: [
+          { name: 'Terraform Cloud/my-workspace', status: 'completed', conclusion: 'success', passing: true },
+          { name: 'Vercel Deployment', status: 'completed', conclusion: 'success', passing: true },
+        ],
+      };
+
+      const [result] = evaluateRules([multiWildcardRule], context, checkStatus);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toHaveLength(0);
+    });
+
+    it('should require all checks matching pattern to pass', () => {
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['terraform/main.tf'],
+        approvals: new Set(['reviewer1']),
+      });
+
+      const checkStatus = {
+        checks: [
+          { name: 'Terraform Cloud/workspace-1', status: 'completed', conclusion: 'success', passing: true },
+          { name: 'Terraform Cloud/workspace-2', status: 'completed', conclusion: 'failure', passing: false },
+          { name: 'Terraform Cloud/workspace-3', status: 'in_progress', conclusion: undefined, passing: false },
+        ],
+      };
+
+      const [result] = evaluateRules([wildcardRule], context, checkStatus);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toContainEqual(
+        expect.stringContaining('Failed required checks: Terraform Cloud/workspace-2')
+      );
+      expect(result.unmetReasons).toContainEqual(
+        expect.stringContaining('Pending required checks: Terraform Cloud/workspace-3')
+      );
+    });
+
+    it('should still support exact check name matching', () => {
+      const exactMatchRule: Rule = {
+        name: 'Exact check name',
+        require: {
+          checks: ['unit-tests'],
+        },
+      };
+
+      const context = createContext({
+        totalLocChanged: 50,
+        files: ['src/app.ts'],
+      });
+
+      const checkStatus = {
+        checks: [
+          { name: 'unit-tests', status: 'completed', conclusion: 'success', passing: true },
+        ],
+      };
+
+      const [result] = evaluateRules([exactMatchRule], context, checkStatus);
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toHaveLength(0);
+    });
+  });
+});

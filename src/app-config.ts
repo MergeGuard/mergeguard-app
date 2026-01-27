@@ -28,28 +28,15 @@ export interface SlackConfig {
 }
 
 /**
- * Database configuration
- */
-export interface DatabaseConfig {
-  connection_string?: string;
-  max_connections?: number;
-}
-
-/**
- * Application-wide configuration
- */
-export interface AppConfig {
-  log_level?: string;
-}
-
-/**
  * Complete configuration structure
+ * 
+ * Note: Database and log_level are configured via environment variables only:
+ *   - DATABASE_URL, DATABASE_MAX_CONNECTIONS
+ *   - LOG_LEVEL
  */
 export interface Config {
   github?: GitHubConfig;
   slack?: SlackConfig;
-  database?: DatabaseConfig;
-  app?: AppConfig;
 }
 
 /**
@@ -129,19 +116,15 @@ export class ConfigService {
       }
     }
 
-    // App configuration
-    const logLevel = process.env.LOG_LEVEL || this.config.app?.log_level || 'info';
+    // App configuration (env vars only)
+    const logLevel = process.env.LOG_LEVEL || 'info';
 
-    // Database configuration (optional)
+    // Database configuration (env vars only)
     let database: ResolvedConfig['database'] = undefined;
-    const dbConnectionString =
-      process.env.DATABASE_URL || this.config.database?.connection_string;
+    const dbConnectionString = process.env.DATABASE_URL;
     
     if (dbConnectionString) {
-      const maxConnections =
-        this.getEnvNumber('DATABASE_MAX_CONNECTIONS') ||
-        this.config.database?.max_connections ||
-        10;
+      const maxConnections = this.getEnvNumber('DATABASE_MAX_CONNECTIONS') || 10;
 
       database = {
         connectionString: dbConnectionString,

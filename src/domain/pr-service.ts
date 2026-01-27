@@ -71,6 +71,42 @@ export class PullRequestService {
       'Attempting to auto-merge PR',
     );
 
+    // First, check if GitHub says the PR is blocked by branch protection
+    // This catches required status checks that haven't been reported yet
+    try {
+      const mergeState = await this.githubClient.getPullRequestMergeState(owner, repo, pull_number);
+      
+      if (mergeState.blockedByProtection) {
+        this.logger.info(
+          { ...prIdentifier, mergeableState: mergeState.mergeableState },
+          'PR is blocked by branch protection, skipping auto-merge',
+        );
+        return {
+          success: false,
+          merged: false,
+          message: `Blocked by branch protection (state: ${mergeState.mergeableState || 'unknown'})`,
+        };
+      }
+
+      // If mergeable state is unknown, GitHub is still computing - don't attempt merge
+      if (mergeState.mergeable === null || mergeState.mergeableState === 'unknown') {
+        this.logger.info(
+          { ...prIdentifier, mergeableState: mergeState.mergeableState },
+          'PR mergeability is still being computed, skipping auto-merge',
+        );
+        return {
+          success: false,
+          merged: false,
+          message: 'Waiting for GitHub to compute mergeability',
+        };
+      }
+    } catch (error) {
+      this.logger.warn(
+        { ...prIdentifier, error },
+        'Failed to check PR merge state, proceeding with other checks',
+      );
+    }
+
     // Check if all required checks have passed
     if (requireChecks) {
       // Use provided checkStatus if available, otherwise fetch fresh data
@@ -154,7 +190,7 @@ export class PullRequestService {
     pull_number: number,
     evaluations: any[],
     prContext: any,
-    checkStatus: { passing: number; total: number; checks: any[] },
+    checkStatus: { passing: number; total: number; checks: any[]; mergeState?: { mergeable: boolean | null; mergeableState: string | null; blockedByProtection: boolean } },
     prIdentifier: PullRequestIdentifier,
     stackedPRDependency?: any,
   ): Promise<boolean> {
@@ -190,12 +226,13 @@ export class PullRequestService {
   private buildMergeReadinessComment(
     evaluations: any[],
     prContext: any,
-    checkStatus: { passing: number; total: number; checks: any[] },
+    checkStatus: { passing: number; total: number; checks: any[]; mergeState?: { mergeable: boolean | null; mergeableState: string | null; blockedByProtection: boolean } },
     stackedPRDependency?: any,
   ): string {
     const matchedRules = evaluations.filter((e) => e.matched);
     const allRequirementsMet = matchedRules.every((e) => e.unmetReasons.length === 0);
     const hasUnmergedDependency = stackedPRDependency && !stackedPRDependency.merged;
+    const isBlockedByBranchProtection = checkStatus.mergeState?.blockedByProtection ?? false;
     
     // Check if any matched rule requires status checks to pass
     const requiresChecks = matchedRules.some((e) => e.rule.action?.autoMerge?.requireChecks === true);
@@ -222,8 +259,8 @@ export class PullRequestService {
       return comment;
     }
 
-    // Overall status
-    const readyToMerge = allRequirementsMet && !hasUnmergedDependency && (!requiresChecks || checksArePassing);
+    // Overall status - also consider branch protection blocking
+    const readyToMerge = allRequirementsMet && !hasUnmergedDependency && !isBlockedByBranchProtection && (!requiresChecks || checksArePassing);
     if (readyToMerge) {
       comment += '> ✅ **All requirements satisfied** - Ready to merge!\n\n';
     } else {
@@ -237,8 +274,9 @@ export class PullRequestService {
     }
 
     // Status checks summary
+    comment += '### Status Checks\n\n';
+    
     if (checkStatus.total > 0) {
-      comment += '### Status Checks\n\n';
       const checksIcon = checkStatus.passing === checkStatus.total ? '✅' : '⏳';
       comment += `${checksIcon} **Checks passing (${checkStatus.passing}/${checkStatus.total})**\n\n`;
       
@@ -251,6 +289,14 @@ export class PullRequestService {
         }
         comment += '\n';
       }
+    }
+    
+    // Show branch protection blocking status
+    if (isBlockedByBranchProtection) {
+      const mergeableState = checkStatus.mergeState?.mergeableState || 'unknown';
+      comment += `⚠️ **Branch protection blocking merge** (state: ${mergeableState})\n`;
+      comment += `> GitHub indicates this PR is blocked by branch protection rules.\n`;
+      comment += `> This may be due to pending/missing required status checks or other protection settings.\n\n`;
     }
 
     comment += '<!-- end of auto-generated comment -->';
@@ -332,6 +378,40 @@ export class PullRequestService {
       this.logger.info({ ...prIdentifier }, 'Upgrade message posted successfully');
     } else {
       this.logger.debug({ ...prIdentifier }, 'Upgrade message already exists');
+    }
+
+    return result;
+  }
+
+  /**
+   * Post a limit exceeded message to a PR if the organization has exceeded their plan limit.
+   * Returns true if the message was posted, false if it already existed.
+   */
+  async postLimitExceededMessageIfNeeded(
+    owner: string,
+    repo: string,
+    pull_number: number,
+    currentUsage: number,
+    limit: number,
+    prIdentifier: PullRequestIdentifier,
+  ): Promise<boolean> {
+    this.logger.info(
+      { ...prIdentifier, currentUsage, limit },
+      'Posting limit exceeded message',
+    );
+
+    const result = await this.githubClient.postLimitExceededMessageIfNeeded(
+      owner,
+      repo,
+      pull_number,
+      currentUsage,
+      limit,
+    );
+
+    if (result) {
+      this.logger.info({ ...prIdentifier }, 'Limit exceeded message posted successfully');
+    } else {
+      this.logger.debug({ ...prIdentifier }, 'Limit exceeded message already exists');
     }
 
     return result;

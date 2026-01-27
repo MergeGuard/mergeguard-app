@@ -1,6 +1,11 @@
 # MergeGuard Configuration Example
 # Copy this file to config.yml and customize for your setup
-# Sensitive values (tokens, secrets, private keys) should be set in .env or environment variables
+#
+# Configuration sources:
+#   - config.yml: Structured config (ports, workspace mappings)
+#   - .env: Secrets and simple key-value settings (DATABASE_URL, LOG_LEVEL, tokens)
+#
+# See .env.example for environment variable configuration
 
 github:
   # GitHub App ID (can also be set via APP_ID env var)
@@ -25,17 +30,3 @@ slack:
     # Add more mappings as needed
     # - workspace_id: T0YYYYYYYYY
     #   github_installation_id: 87654321
-
-database:
-  # PostgreSQL connection string (can also be set via DATABASE_URL env var)
-  # For local development with docker-compose: postgres://mergeguard:development@localhost:5432/mergeguard
-  # For Supabase on Digital Ocean: Use connection pooler hostname (*.pooler.supabase.com) to avoid IPv6 issues
-  #   Example: postgresql://postgres.xxx.pooler.supabase.com:5432/postgres
-  # connection_string: postgres://user:password@host:port/database
-  
-  # Maximum number of connections in the pool (can also be set via DATABASE_MAX_CONNECTIONS env var)
-  # max_connections: 10
-
-app:
-  # Log level: trace, debug, info, warn, error, fatal (can also be set via LOG_LEVEL env var)
-  log_level: info

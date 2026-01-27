@@ -27,7 +27,7 @@
     "ajv-formats": "^3.0.1",
     "js-yaml": "^4.1.1",
     "minimatch": "^10.1.1",
-    "pg-promise": "^11.10.4",
+    "pg-promise": "^12.3.0",
     "probot": "^14.2.4",
     "typescript": "^5.5.4",
     "yaml": "^2.5.1"
@@ -36,7 +36,7 @@
     "@types/jest": "^30.0.0",
     "@types/js-yaml": "^4.0.9",
     "@types/nock": "^11.1.0",
-    "@types/node": "^25.0.3",
+    "@types/node": "^25.0.9",
     "@types/pg": "^8.11.10",
     "jest": "^30.2.0",
     "nock": "^14.0.10",
@@ -47,6 +47,5 @@
   "engines": {
     "node": ">=20"
   },
-  "license": "Apache-2.0",
-  "packageManager": "yarn@1.22.22"
+  "license": "Apache-2.0"
 }

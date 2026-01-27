@@ -23,7 +23,7 @@ rules:
       users:
         - "gfleury"
       teams:
-        - "rs-team-a"
+        - "team-gfleury"
 
   - name: "Dependabot patch updates"
     description: "Patch-level dependency updates can be auto-approved and auto-merged."
@@ -46,12 +46,12 @@ rules:
     require:
       approvals: 1
       teams:
-        - "on-call-engineer"
+        - "team-mvtavares"
 
   - name: "Default policy"
     description: "Default rule that applies when no other rules match."
     require:
-      approvals: 2
+      approvals: 1
     action:
       autoMerge:
         requireChecks: true

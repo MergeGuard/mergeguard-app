@@ -38,6 +38,11 @@ MergeGuard provides intelligent, policy-driven pull request automation through t
     <h3><a href="{{ '/features/priority-rules' | relative_url }}">⚡ Priority-Based Rules</a></h3>
     <p>When multiple rules match, priority determines which applies. Create emergency fast-tracks that override defaults.</p>
   </div>
+
+  <div class="feature-card">
+    <h3><a href="{{ '/features/dynamic-labels' | relative_url }}">🏷️ Dynamic Labels</a></h3>
+    <p>Use automated labeling from workflows or AI tools to create dynamic, context-aware review policies based on PR size and risk.</p>
+  </div>
 </div>
 
 ---
@@ -52,6 +57,7 @@ MergeGuard provides intelligent, policy-driven pull request automation through t
 | **Auto-Merge** | Automatic PR merging | "Auto-merge when all requirements met" |
 | **PR Dependencies** | Enforce merge order | "Block child PR until parent merges" |
 | **Priority Rules** | Override default policies | "Emergency label bypasses standard reviews" |
+| **Dynamic Labels** | Automated label-based policies | "Scale approvals by AI-detected complexity" |
 
 ---
 
@@ -93,6 +99,13 @@ Learn how to:
 - Create emergency fast-tracks
 - Layer rules by specificity
 - Handle multiple matches
+
+### [Dynamic Labels →]({{ '/features/dynamic-labels' | relative_url }})
+Learn how to:
+- Generate labels via GitHub workflows
+- Integrate AI tools like CodeRabbit and Qodo
+- Scale approvals by PR size/complexity
+- Create risk-based escalation policies
 
 ---
 

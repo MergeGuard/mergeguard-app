@@ -50,3 +50,22 @@ rules:
       autoMerge:
         requireChecks: true    # Wait for all checks to pass before merging (default: true)
         mergeMethod: "squash"  # Use squash merge (default: repository setting)
+
+  - name: "Terraform changes need workspace validation"
+    description: "Infrastructure changes require Terraform Cloud checks to pass. Wildcard patterns match all workspaces."
+    priority: 20  # Higher priority than default
+    if:
+      paths:
+        - "terraform/**"
+        - "infra/**/*.tf"
+        - "*.tf"
+    require:
+      approvals: 2
+      teams:
+        - "platform-team"
+      checks:
+        - "Terraform Cloud/**"  # Wildcard matches ANY Terraform Cloud workspace
+                                # Supports patterns like:
+                                # - "Terraform Cloud/my-project/**" (specific project)
+                                # - "Vercel*" (Vercel deployments)
+                                # - "deploy-*" (deploy-prod, deploy-staging, etc.)
