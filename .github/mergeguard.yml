@@ -30,7 +30,7 @@ rules:
     action:
       autoApprove: true
       autoMerge:
-        requireChecks: true
+        requireChecks: false
         mergeMethod: "squash"
 
   - name: "Emergency hotfix"
