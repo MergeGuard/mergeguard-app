@@ -11,6 +11,7 @@ rules:
       autoApprove: true
       autoMerge:
         requireChecks: true
+        mergeMethod: "squash"
 
   - name: "Schema changes needs 1 approval"
     description: "Schema changes needs 1 review."
@@ -52,3 +53,4 @@ rules:
     action:
       autoMerge:
         requireChecks: true
+        mergeMethod: "squash"
