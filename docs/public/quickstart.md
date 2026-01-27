@@ -335,5 +335,4 @@ Now that you have the basics:
 ## Getting Help
 
 - **Check Run Details** - Click the MergeGuard check to see evaluation details
-- **Validation Errors** - Run `yarn validate:config` for schema validation
-- **GitHub Issues** - [Report bugs or request features](https://github.com/MergeGuard/mergeguard-app/issues)
+- **GitHub Issues** - [Report bugs or request features](https://github.com/MergeGuard/community/issues)
