@@ -46,3 +46,27 @@ export async function createNoRulesCheck(
     ['No MergeGuard rules configured. Add a `.github/mergeguard.yml` to enable approvals enforcement.'],
   );
 }
+
+/**
+ * Creates a neutral check indicating the configuration file is invalid.
+ */
+export async function createInvalidConfigCheck(
+  context: Context<'pull_request'>,
+  headSha: string,
+  validationErrors: string[],
+): Promise<void> {
+  const errorList = validationErrors.map((e) => `- ${e}`).join('\n');
+  await createCheckRun(
+    context,
+    headSha,
+    'neutral',
+    'MergeGuard: invalid configuration',
+    [
+      'The `.github/mergeguard.yml` file contains validation errors:',
+      '',
+      errorList,
+      '',
+      'Please fix the configuration to enable MergeGuard review policies.',
+    ],
+  );
+}

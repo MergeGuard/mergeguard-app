@@ -126,25 +126,22 @@ describe('MergeGuard App', () => {
   }
 
   describe('No configuration', () => {
-    it('creates a neutral check when no config is present', async () => {
+    it('creates a neutral check and posts a comment when no config is present', async () => {
       mockConfigNotFound();
 
-      // Mock listFiles
+      // Mock list comments - no existing config error comment
       nock('https://api.github.com')
-        .get('/repos/test-owner/test-repo/pulls/1/files')
-        .query(true)
-        .reply(200, [
-          { filename: 'src/app.ts', additions: 10, deletions: 5 },
-        ]);
-
-      // Mock listReviews
-      nock('https://api.github.com')
-        .get('/repos/test-owner/test-repo/pulls/1/reviews')
-        .query(true)
+        .get('/repos/test-owner/test-repo/issues/1/comments')
         .reply(200, []);
 
-      // Mock PR list for stacked PR detection
-      mockPRList([]);
+      // Mock create comment for no-config message
+      const commentCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/issues/1/comments', (body: any) => {
+          expect(body.body).toContain('mergeguard-config-error');
+          expect(body.body).toContain('No `.github/mergeguard.yml` file was found');
+          return true;
+        })
+        .reply(201, { id: 1 });
 
       // Expect a neutral check to be created
       const checkCreate = nock('https://api.github.com')
@@ -163,6 +160,77 @@ describe('MergeGuard App', () => {
       });
 
       expect(checkCreate.isDone()).toBe(true);
+      expect(commentCreate.isDone()).toBe(true);
+    });
+
+    it('does not post a duplicate no-config comment if one already exists', async () => {
+      mockConfigNotFound();
+
+      // Mock list comments - existing config error comment
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/issues/1/comments')
+        .reply(200, [
+          { id: 42, body: '<!-- mergeguard-config-error -->\nExisting comment' },
+        ]);
+
+      // Expect a neutral check to be created
+      nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs')
+        .reply(201, { id: 1 });
+
+      // No comment creation should happen
+      await probot.receive({
+        id: '1',
+        name: 'pull_request',
+        payload: pullRequestOpened as any,
+      });
+    });
+  });
+
+  describe('Invalid configuration', () => {
+    it('creates a neutral check and posts an error comment when config is invalid', async () => {
+      // Provide invalid config (missing required 'name' in rule, extra invalid field)
+      const invalidConfig = `
+rules:
+  - description: "Missing name field"
+    if:
+      maxLocChanged: 5
+    invalidField: true
+`;
+      mockConfigFound(invalidConfig);
+
+      // Mock list comments - no existing config error comment
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/issues/1/comments')
+        .reply(200, []);
+
+      // Mock create comment for invalid-config message
+      const commentCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/issues/1/comments', (body: any) => {
+          expect(body.body).toContain('mergeguard-config-error');
+          expect(body.body).toContain('Invalid configuration');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      // Expect a neutral check to be created
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.name).toBe('MergeGuard');
+          expect(body.conclusion).toBe('neutral');
+          expect(body.output.title).toContain('invalid configuration');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: '1',
+        name: 'pull_request',
+        payload: pullRequestOpened as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+      expect(commentCreate.isDone()).toBe(true);
     });
   });
 
