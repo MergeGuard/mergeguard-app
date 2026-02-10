@@ -631,4 +631,116 @@ Please contact support@mergeguard.dev to upgrade your plan.`;
       return false;
     }
   }
+
+  /**
+   * Find an existing MergeGuard config error comment on a PR.
+   * Looks for comments with the config-error marker.
+   */
+  async findConfigErrorComment(
+    owner: string,
+    repo: string,
+    issue_number: number,
+  ): Promise<number | null> {
+    try {
+      const { data: comments } = await this.octokit.rest.issues.listComments({
+        owner,
+        repo,
+        issue_number,
+      });
+
+      const configComment = comments.find(
+        (comment) => comment.body?.includes('<!-- mergeguard-config-error -->'),
+      );
+
+      return configComment?.id ?? null;
+    } catch (error) {
+      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to find config error comment');
+      return null;
+    }
+  }
+
+  /**
+   * Post a "no config found" comment on a PR if not already posted.
+   * Returns true if the message was posted, false if it already existed.
+   */
+  async postNoConfigCommentIfNeeded(
+    owner: string,
+    repo: string,
+    issue_number: number,
+  ): Promise<boolean> {
+    try {
+      const existingCommentId = await this.findConfigErrorComment(owner, repo, issue_number);
+
+      if (existingCommentId) {
+        this.logger?.debug({ owner, repo, issue_number }, 'Config error comment already exists');
+        return false;
+      }
+
+      const body = `<!-- mergeguard-config-error -->
+⚠️ **MergeGuard: No configuration found**
+
+No \`.github/mergeguard.yml\` file was found in this repository. MergeGuard requires this file to enforce PR review policies.
+
+📖 See the [configuration guide](https://docs.mergeguard.dev/quickstart) to get started.`;
+
+      await this.octokit.rest.issues.createComment({
+        owner,
+        repo,
+        issue_number,
+        body,
+      });
+
+      this.logger?.info({ owner, repo, issue_number }, 'Posted no-config comment');
+      return true;
+    } catch (error) {
+      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to post no-config comment');
+      return false;
+    }
+  }
+
+  /**
+   * Post an "invalid config" comment on a PR if not already posted.
+   * If one already exists, it updates it with the latest errors.
+   * Returns true if the message was posted/updated, false on failure.
+   */
+  async postInvalidConfigComment(
+    owner: string,
+    repo: string,
+    issue_number: number,
+    validationErrors: string[],
+  ): Promise<boolean> {
+    try {
+      const errorList = validationErrors.map((e) => `- \`${e}\``).join('\n');
+      const body = `<!-- mergeguard-config-error -->
+❌ **MergeGuard: Invalid configuration**
+
+The \`.github/mergeguard.yml\` file was found but contains validation errors:
+
+${errorList}
+
+Please fix the configuration file. MergeGuard cannot enforce review policies until the configuration is valid.
+
+📖 See the [configuration guide](https://docs.mergeguard.dev/quickstart) for the correct format.`;
+
+      const existingCommentId = await this.findConfigErrorComment(owner, repo, issue_number);
+
+      if (existingCommentId) {
+        this.logger?.info({ owner, repo, issue_number }, 'Updating existing config error comment');
+        return await this.updateComment(owner, repo, existingCommentId, body);
+      }
+
+      await this.octokit.rest.issues.createComment({
+        owner,
+        repo,
+        issue_number,
+        body,
+      });
+
+      this.logger?.info({ owner, repo, issue_number }, 'Posted invalid-config comment');
+      return true;
+    } catch (error) {
+      this.logger?.error({ owner, repo, issue_number, error }, 'Failed to post invalid-config comment');
+      return false;
+    }
+  }
 }

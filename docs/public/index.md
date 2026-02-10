@@ -7,6 +7,8 @@ title: Home
 
 **Smart, policy-driven pull request automation for GitHub**
 
+MergeGuard is a GitHub pull request policy engine that evaluates pull request context and determines the exact approvals and checks required before merges.
+
 MergeGuard adds a flexible policy layer on top of GitHub pull requests, enabling conditional approvals, context-aware required checks, and intelligent merge automation—all configured through a single YAML file in your repository.
 
 ---

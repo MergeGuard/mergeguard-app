@@ -1,8 +1,8 @@
 import { Context } from 'probot';
-import { loadMergeGuardConfig } from '../../config';
+import { loadMergeGuardConfig, ConfigValidationError } from '../../config';
 import { evaluateRules, filterByPriority, RuleEvaluation } from '../rules';
 import { buildPullRequestContext, createPullRequestIdentifier, PullRequestContext } from '../context';
-import { createCheckRun, createNoRulesCheck, CheckConclusion } from '../checks';
+import { createCheckRun, createNoRulesCheck, createInvalidConfigCheck, CheckConclusion } from '../checks';
 import { GitHubClient } from '../client';
 import { PullRequestService } from '../../domain/pr-service';
 import { WebhookValidationService } from '../../domain/webhook-validation.service';
@@ -109,11 +109,37 @@ export async function handlePullRequest(
     }
   }
 
-  const config = await loadMergeGuardConfig(context);
+  const githubClient = new GitHubClient(context.octokit, context.log);
+  const prService = new PullRequestService(githubClient, context.log);
+  const owner = context.payload.repository.owner.login;
+  const repo = context.payload.repository.name;
+
+  let config;
+  try {
+    config = await loadMergeGuardConfig(context);
+  } catch (error) {
+    if (error instanceof ConfigValidationError) {
+      context.log.warn(
+        { ...prIdentifier, errors: error.validationErrors },
+        'Invalid MergeGuard configuration file',
+      );
+      await createInvalidConfigCheck(context, pr.head.sha, error.validationErrors);
+      await prService.postInvalidConfigComment(
+        owner,
+        repo,
+        pr.number,
+        error.validationErrors,
+        prIdentifier,
+      );
+      return;
+    }
+    throw error;
+  }
 
   if (!config.rules.length) {
     context.log.info(prIdentifier, 'No rules configured, creating neutral check');
     await createNoRulesCheck(context, pr.head.sha);
+    await prService.postNoConfigCommentIfNeeded(owner, repo, pr.number, prIdentifier);
     return;
   }
 
@@ -180,10 +206,6 @@ export async function handlePullRequest(
   await createCheckRun(context, pr.head.sha, conclusion, title, summaryLines);
 
   // Update merge readiness comment
-  const githubClient = new GitHubClient(context.octokit, context.log);
-  const prService = new PullRequestService(githubClient, context.log);
-  const owner = context.payload.repository.owner.login;
-  const repo = context.payload.repository.name;
   const pull_number = pr.number;
   
   await prService.updateMergeReadinessComment(
@@ -394,10 +416,32 @@ async function getCheckStatus(
   const githubClient = new GitHubClient(context.octokit, context.log);
   const checkRuns = await githubClient.getCheckRuns(owner, repo, pr.head.sha);
 
-  // Extract merge state directly from the PR object (no extra API call needed)
-  const mergeable = (pr as any).mergeable as boolean | null;
-  const mergeableState = (pr as any).mergeable_state as string | null;
-  
+  // Extract merge state from the PR object if available.
+  // Some event payloads (e.g. pull_request_review.submitted) include a lightweight
+  // PR object that lacks mergeable/mergeable_state fields. In those cases, fetch
+  // the merge state from the API to avoid false "ready to merge" signals.
+  let mergeable = (pr as any).mergeable as boolean | null | undefined;
+  let mergeableState = (pr as any).mergeable_state as string | null | undefined;
+
+  if (mergeable === undefined && mergeableState === undefined) {
+    context.log.debug(
+      { pull_number: pr.number },
+      'PR object missing merge state fields, fetching from API',
+    );
+    try {
+      const freshMergeState = await githubClient.getPullRequestMergeState(owner, repo, pr.number);
+      mergeable = freshMergeState.mergeable;
+      mergeableState = freshMergeState.mergeableState;
+    } catch (error) {
+      context.log.warn(
+        { pull_number: pr.number, error },
+        'Failed to fetch PR merge state, assuming not blocked',
+      );
+      mergeable = null;
+      mergeableState = null;
+    }
+  }
+
   // PR is blocked by protection if:
   // - mergeable is explicitly false, OR
   // - mergeable_state is 'blocked' (branch protection preventing merge)
@@ -406,8 +450,8 @@ async function getCheckStatus(
     mergeableState === 'blocked';
 
   const mergeState = {
-    mergeable,
-    mergeableState,
+    mergeable: mergeable ?? null,
+    mergeableState: mergeableState ?? null,
     blockedByProtection,
   };
 

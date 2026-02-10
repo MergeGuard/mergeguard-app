@@ -1,6 +1,21 @@
 import { Context } from 'probot';
+import Ajv from 'ajv';
+import addFormats from 'ajv-formats';
+import { readFileSync, existsSync } from 'fs';
+import { resolve, dirname } from 'path';
 
 export const DEFAULT_CONFIG_PATH = 'mergeguard.yml';
+
+/**
+ * Error thrown when the configuration file exists but is invalid against the schema.
+ */
+export class ConfigValidationError extends Error {
+  constructor(public readonly validationErrors: string[]) {
+    const summary = validationErrors.join('; ');
+    super(`Invalid MergeGuard configuration: ${summary}`);
+    this.name = 'ConfigValidationError';
+  }
+}
 
 export type SemverLevel = 'patch' | 'minor' | 'major';
 
@@ -95,6 +110,11 @@ export async function loadMergeGuardConfig(
     }
   }
   
+  // Validate against JSON schema if config was found (not the default empty config)
+  if (config && config !== defaultConfig && config.rules !== undefined) {
+    validateConfigAgainstSchema(config);
+  }
+
   const normalized = normalizeConfig(config);
   if (!normalized.rules.length) {
     context.log.info({ configPath: path }, 'MergeGuard config not found or empty');
@@ -168,4 +188,59 @@ function dedupeStrings(values?: string[]): string[] | undefined {
   if (!values) return undefined;
   const unique = new Set(values.filter(Boolean));
   return unique.size ? Array.from(unique) : undefined;
+}
+
+/**
+ * Resolves the path to the MergeGuard JSON Schema file.
+ * Looks in common locations to support both development and compiled environments.
+ */
+function resolveSchemaPath(): string | null {
+  const candidates = [
+    // From compiled dist/config.js → ../schema/
+    typeof __dirname !== 'undefined' ? resolve(__dirname, '..', 'schema', 'mergeguard.schema.json') : null,
+    // From project root (process.cwd())
+    resolve(process.cwd(), 'schema', 'mergeguard.schema.json'),
+  ].filter((p): p is string => p !== null);
+
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+/**
+ * Validates the parsed config object against the MergeGuard JSON Schema.
+ * Throws ConfigValidationError if validation fails.
+ */
+function validateConfigAgainstSchema(config: unknown): void {
+  try {
+    const schemaPath = resolveSchemaPath();
+    if (!schemaPath) {
+      // Schema file not found — skip validation rather than blocking PR processing
+      return;
+    }
+    const schemaJson = JSON.parse(readFileSync(schemaPath, 'utf8'));
+
+    const ajv = new Ajv({ allErrors: true, verbose: true });
+    addFormats(ajv);
+    const validate = ajv.compile(schemaJson);
+    const valid = validate(config);
+
+    if (!valid && validate.errors) {
+      const errors = validate.errors.map((err) => {
+        const path = err.instancePath || '/';
+        return `${path}: ${err.message}`;
+      });
+      throw new ConfigValidationError(errors);
+    }
+  } catch (error) {
+    // Re-throw ConfigValidationError as-is
+    if (error instanceof ConfigValidationError) {
+      throw error;
+    }
+    // If schema file is not found or other read error, skip validation
+    // (don't block PR processing due to missing schema file in deployment)
+  }
 }

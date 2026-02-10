@@ -303,7 +303,8 @@ export class PullRequestService {
       const failedChecks = checkStatus.checks.filter((check) => !check.passing);
       if (failedChecks.length > 0) {
         for (const check of failedChecks) {
-          const icon = check.status === 'in_progress' ? '🔄' : '❌';
+          const isStillRunning = check.status === 'in_progress' || check.status === 'queued';
+          const icon = isStillRunning ? '🔄' : '❌';
           comment += `- ${icon} ${check.name}\n`;
         }
         comment += '\n';
@@ -431,6 +432,60 @@ export class PullRequestService {
       this.logger.info({ ...prIdentifier }, 'Limit exceeded message posted successfully');
     } else {
       this.logger.debug({ ...prIdentifier }, 'Limit exceeded message already exists');
+    }
+
+    return result;
+  }
+
+  /**
+   * Post a "no config found" comment on a PR if not already posted.
+   */
+  async postNoConfigCommentIfNeeded(
+    owner: string,
+    repo: string,
+    pull_number: number,
+    prIdentifier: PullRequestIdentifier,
+  ): Promise<boolean> {
+    this.logger.info({ ...prIdentifier }, 'Posting no-config comment');
+
+    const result = await this.githubClient.postNoConfigCommentIfNeeded(owner, repo, pull_number);
+
+    if (result) {
+      this.logger.info({ ...prIdentifier }, 'No-config comment posted successfully');
+    } else {
+      this.logger.debug({ ...prIdentifier }, 'No-config comment already exists');
+    }
+
+    return result;
+  }
+
+  /**
+   * Post an "invalid config" comment on a PR.
+   * Updates the existing comment if one already exists.
+   */
+  async postInvalidConfigComment(
+    owner: string,
+    repo: string,
+    pull_number: number,
+    validationErrors: string[],
+    prIdentifier: PullRequestIdentifier,
+  ): Promise<boolean> {
+    this.logger.info(
+      { ...prIdentifier, errorCount: validationErrors.length },
+      'Posting invalid-config comment',
+    );
+
+    const result = await this.githubClient.postInvalidConfigComment(
+      owner,
+      repo,
+      pull_number,
+      validationErrors,
+    );
+
+    if (result) {
+      this.logger.info({ ...prIdentifier }, 'Invalid-config comment posted successfully');
+    } else {
+      this.logger.error({ ...prIdentifier }, 'Failed to post invalid-config comment');
     }
 
     return result;
