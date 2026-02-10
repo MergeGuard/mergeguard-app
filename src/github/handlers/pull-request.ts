@@ -416,10 +416,32 @@ async function getCheckStatus(
   const githubClient = new GitHubClient(context.octokit, context.log);
   const checkRuns = await githubClient.getCheckRuns(owner, repo, pr.head.sha);
 
-  // Extract merge state directly from the PR object (no extra API call needed)
-  const mergeable = (pr as any).mergeable as boolean | null;
-  const mergeableState = (pr as any).mergeable_state as string | null;
-  
+  // Extract merge state from the PR object if available.
+  // Some event payloads (e.g. pull_request_review.submitted) include a lightweight
+  // PR object that lacks mergeable/mergeable_state fields. In those cases, fetch
+  // the merge state from the API to avoid false "ready to merge" signals.
+  let mergeable = (pr as any).mergeable as boolean | null | undefined;
+  let mergeableState = (pr as any).mergeable_state as string | null | undefined;
+
+  if (mergeable === undefined && mergeableState === undefined) {
+    context.log.debug(
+      { pull_number: pr.number },
+      'PR object missing merge state fields, fetching from API',
+    );
+    try {
+      const freshMergeState = await githubClient.getPullRequestMergeState(owner, repo, pr.number);
+      mergeable = freshMergeState.mergeable;
+      mergeableState = freshMergeState.mergeableState;
+    } catch (error) {
+      context.log.warn(
+        { pull_number: pr.number, error },
+        'Failed to fetch PR merge state, assuming not blocked',
+      );
+      mergeable = null;
+      mergeableState = null;
+    }
+  }
+
   // PR is blocked by protection if:
   // - mergeable is explicitly false, OR
   // - mergeable_state is 'blocked' (branch protection preventing merge)
@@ -428,8 +450,8 @@ async function getCheckStatus(
     mergeableState === 'blocked';
 
   const mergeState = {
-    mergeable,
-    mergeableState,
+    mergeable: mergeable ?? null,
+    mergeableState: mergeableState ?? null,
     blockedByProtection,
   };
 
