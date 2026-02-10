@@ -303,7 +303,8 @@ export class PullRequestService {
       const failedChecks = checkStatus.checks.filter((check) => !check.passing);
       if (failedChecks.length > 0) {
         for (const check of failedChecks) {
-          const icon = check.status === 'in_progress' ? '🔄' : '❌';
+          const isStillRunning = check.status === 'in_progress' || check.status === 'queued';
+          const icon = isStillRunning ? '🔄' : '❌';
           comment += `- ${icon} ${check.name}\n`;
         }
         comment += '\n';
