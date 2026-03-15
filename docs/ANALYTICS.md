@@ -15,6 +15,46 @@ If `POSTHOG_KEY` is not set, analytics capture is disabled.
 
 ## Event Catalog
 
+`mergeguard-app` is the sole GitHub App webhook receiver. The Setup URL remains in `mergeguard-ui`, but install lifecycle, repository lifecycle, and PR lifecycle webhook analytics all originate here through Probot.
+
+### `github_install_started`
+
+- Trigger: GitHub webhook `installation` with `action=created`
+- Source: Probot webhook
+- Meaning: the GitHub App installation was created and MergeGuard received the first install lifecycle webhook
+- Properties:
+  - `delivery_id`
+  - `github_event`
+  - `action`
+  - `github_installation_id`
+  - `install_session_id`
+  - `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`
+  - `anon_id`, `session_id`
+  - `repository_selection`
+  - `account_id`, `account_login`, `account_type`
+  - `sender_id`, `sender_login`
+  - `organization_id`, `organization_login`
+
+### `github_install_completed`
+
+- Trigger: GitHub webhook `installation_repositories` with `action=added`
+- Source: Probot webhook
+- Meaning: repositories were added to an installation and MergeGuard can attribute that install lifecycle step
+- Properties:
+  - `delivery_id`
+  - `github_event`
+  - `action`
+  - `github_installation_id`
+  - `install_session_id`
+  - `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`
+  - `anon_id`, `session_id`
+  - `repository_selection`
+  - `repositories_added_count`
+  - `repositories_removed_count`
+  - `account_id`, `account_login`, `account_type`
+  - `sender_id`, `sender_login`
+  - `organization_id`, `organization_login`
+
 ### `repository_connected`
 
 - Trigger: first accepted PR-related webhook for a repository
@@ -62,6 +102,7 @@ If `POSTHOG_KEY` is not set, analytics capture is disabled.
 - Duplicate deliveries are acknowledged and skipped before business processing
 - First-time repository lifecycle events use `admin.analytics_subject_events`
 - Installation attribution enrichment uses `admin.github_installation_attributions`
+- The GitHub App webhook URL must keep pointing at `mergeguard-app`; changing it away from Probot disables PR evaluation and webhook analytics
 
 ## Reliability
 

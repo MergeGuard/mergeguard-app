@@ -29,6 +29,37 @@ const PULL_REQUEST_EVENTS = [
   'pull_request.edited', // PR description or title edited (filtered in handler)
 ] as const;
 
+function withWebhookDeliveryDedup(
+  webhookDeliveryRepository: WebhookDeliveryRepository | undefined,
+  handler: (context: any) => Promise<void>,
+  eventType: string
+): (context: any) => Promise<void> {
+  return async (context: any) => {
+    try {
+      if (webhookDeliveryRepository) {
+        const isNewDelivery = await webhookDeliveryRepository.recordIfNew({
+          provider: 'github',
+          deliveryId: context.id,
+          eventType: context.name,
+          action: context.payload.action ?? null,
+        });
+
+        if (!isNewDelivery) {
+          context.log.info(
+            { delivery_id: context.id, eventType: context.name, action: context.payload.action ?? null },
+            `Duplicate delivery detected - ignoring ${eventType} webhook`
+          );
+          return;
+        }
+      }
+
+      await handler(context);
+    } catch (error) {
+      context.log.error({ error }, `Error handling ${eventType} event`);
+    }
+  };
+}
+
 /**
  * Wraps a webhook handler with organization validation.
  * If validation service is configured, validates organization before processing.
@@ -60,24 +91,7 @@ function withOrgValidation(
         }
       }
 
-      if (webhookDeliveryRepository) {
-        const isNewDelivery = await webhookDeliveryRepository.recordIfNew({
-          provider: 'github',
-          deliveryId: context.id,
-          eventType: context.name,
-          action: context.payload.action ?? null,
-        });
-
-        if (!isNewDelivery) {
-          context.log.info(
-            { delivery_id: context.id, eventType: context.name, action: context.payload.action ?? null },
-            `Duplicate delivery detected - ignoring ${eventType} webhook`
-          );
-          return;
-        }
-      }
-      
-      await handler(context);
+      await withWebhookDeliveryDedup(webhookDeliveryRepository, handler, eventType)(context);
     } catch (error) {
       context.log.error({ error }, `Error handling ${eventType} event`);
     }
@@ -135,6 +149,28 @@ export async function initializeGitHubApp(
   app.on('ping', async (context) => {
     context.log.info('MergeGuard GitHub app is alive');
   });
+
+  app.on(
+    'installation.created',
+    withWebhookDeliveryDedup(webhookDeliveryRepository, async (context) => {
+      if (!analyticsService) {
+        return;
+      }
+
+      await analyticsService.captureInstallStarted(context as Context<'installation'>);
+    }, 'installation.created')
+  );
+
+  app.on(
+    'installation_repositories.added',
+    withWebhookDeliveryDedup(webhookDeliveryRepository, async (context) => {
+      if (!analyticsService) {
+        return;
+      }
+
+      await analyticsService.captureInstallCompleted(context as Context<'installation_repositories'>);
+    }, 'installation_repositories.added')
+  );
 
   // Pull request events
   app.on(

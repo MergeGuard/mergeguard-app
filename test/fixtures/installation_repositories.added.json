@@ -1,0 +1,23 @@
+{
+  "action": "added",
+  "installation": {
+    "id": 116569124,
+    "repository_selection": "selected",
+    "account": {
+      "login": "mvtavares",
+      "id": 9258204,
+      "type": "User"
+    }
+  },
+  "repositories_added": [
+    {
+      "id": 123456789,
+      "full_name": "mvtavares/test-repo"
+    }
+  ],
+  "repositories_removed": [],
+  "sender": {
+    "login": "mvtavares",
+    "id": 9258204
+  }
+}

@@ -3,6 +3,8 @@ import { jest } from '@jest/globals';
 import { Probot, ProbotOctokit } from 'probot';
 import pino from 'pino';
 import pullRequestOpenedSmall from './fixtures/pull_request.opened.small-change.json';
+import installationCreated from './fixtures/installation.created.json';
+import installationRepositoriesAdded from './fixtures/installation_repositories.added.json';
 import { initializeGitHubApp } from '../src/github';
 import { WebhookValidationService } from '../src/domain/webhook-validation.service';
 import { AnalyticsSubjectEventRepository } from '../src/github/repositories/analytics-subject-event.repository';
@@ -121,6 +123,121 @@ describe('webhook analytics integration', () => {
       action: 'opened',
     });
     expect(nock.pendingMocks()).toEqual([]);
+  });
+
+  it('emits github_install_started from the Probot webhook path', async () => {
+    process.env.POSTHOG_KEY = 'phc_test';
+    process.env.POSTHOG_HOST = 'https://posthog.example.test';
+
+    const probot = createProbot();
+
+    jest.spyOn(WebhookDeliveryRepository.prototype, 'recordIfNew').mockResolvedValue(true);
+    jest.spyOn(InstallationAttributionRepository.prototype, 'findByGitHubInstallationId').mockResolvedValue({
+      id: 'attr-1',
+      github_installation_id: 116569124,
+      install_session_id: 'install-session-1',
+      anon_id: 'anon-1',
+      session_id: 'session-1',
+      utm_source: 'test',
+      utm_medium: 'manual',
+      utm_campaign: 'qa',
+      utm_term: null,
+      utm_content: null,
+      setup_action: 'install',
+      account_id: 9258204,
+      account_login: 'mvtavares',
+      account_type: 'User',
+      linked_at: new Date('2026-03-01T00:00:00.000Z'),
+      updated_at: new Date('2026-03-01T00:00:00.000Z'),
+    });
+
+    const posthogScope = nock('https://posthog.example.test')
+      .post('/capture/', (body: any) => {
+        expect(body.event).toBe('github_install_started');
+        expect(body.distinct_id).toBe('github_installation_116569124');
+        expect(body.properties.github_installation_id).toBe(116569124);
+        expect(body.properties.install_session_id).toBe('install-session-1');
+        expect(body.properties.utm_source).toBe('test');
+        return true;
+      })
+      .reply(200, { status: 1 });
+
+    await initializeGitHubApp(probot, {
+      getResolvedConfig: () => ({
+        github: { appId: 1, port: 3000 },
+        slack: { port: 3001, workspaces: new Map() },
+        app: { logLevel: 'silent' },
+        analytics: {
+          posthogKey: 'phc_test',
+          posthogHost: 'https://posthog.example.test',
+        },
+      }),
+    } as any, { dbClient: createMockDb() });
+
+    await probot.receive({
+      id: 'delivery-installation-created',
+      name: 'installation',
+      payload: installationCreated as any,
+    });
+
+    expect(posthogScope.isDone()).toBe(true);
+  });
+
+  it('emits github_install_completed from the Probot webhook path', async () => {
+    process.env.POSTHOG_KEY = 'phc_test';
+    process.env.POSTHOG_HOST = 'https://posthog.example.test';
+
+    const probot = createProbot();
+
+    jest.spyOn(WebhookDeliveryRepository.prototype, 'recordIfNew').mockResolvedValue(true);
+    jest.spyOn(InstallationAttributionRepository.prototype, 'findByGitHubInstallationId').mockResolvedValue({
+      id: 'attr-1',
+      github_installation_id: 116569124,
+      install_session_id: 'install-session-1',
+      anon_id: 'anon-1',
+      session_id: 'session-1',
+      utm_source: 'test',
+      utm_medium: 'manual',
+      utm_campaign: 'qa',
+      utm_term: null,
+      utm_content: null,
+      setup_action: 'install',
+      account_id: 9258204,
+      account_login: 'mvtavares',
+      account_type: 'User',
+      linked_at: new Date('2026-03-01T00:00:00.000Z'),
+      updated_at: new Date('2026-03-01T00:00:00.000Z'),
+    });
+
+    const posthogScope = nock('https://posthog.example.test')
+      .post('/capture/', (body: any) => {
+        expect(body.event).toBe('github_install_completed');
+        expect(body.properties.github_installation_id).toBe(116569124);
+        expect(body.properties.repositories_added_count).toBe(1);
+        expect(body.properties.install_session_id).toBe('install-session-1');
+        return true;
+      })
+      .reply(200, { status: 1 });
+
+    await initializeGitHubApp(probot, {
+      getResolvedConfig: () => ({
+        github: { appId: 1, port: 3000 },
+        slack: { port: 3001, workspaces: new Map() },
+        app: { logLevel: 'silent' },
+        analytics: {
+          posthogKey: 'phc_test',
+          posthogHost: 'https://posthog.example.test',
+        },
+      }),
+    } as any, { dbClient: createMockDb() });
+
+    await probot.receive({
+      id: 'delivery-installation-repositories-added',
+      name: 'installation_repositories',
+      payload: installationRepositoriesAdded as any,
+    });
+
+    expect(posthogScope.isDone()).toBe(true);
   });
 
   it('does not fail PR evaluation when PostHog capture fails', async () => {

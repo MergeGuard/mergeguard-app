@@ -1,0 +1,16 @@
+{
+  "action": "created",
+  "installation": {
+    "id": 116569124,
+    "repository_selection": "all",
+    "account": {
+      "login": "mvtavares",
+      "id": 9258204,
+      "type": "User"
+    }
+  },
+  "sender": {
+    "login": "mvtavares",
+    "id": 9258204
+  }
+}
