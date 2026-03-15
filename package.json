@@ -23,7 +23,7 @@
     "@types/js-yaml": "^4.0.9",
     "@slack/bolt": "^4.6.0",
     "@slack/web-api": "^7.13.0",
-    "ajv": "^8.17.1",
+    "ajv": "^8.18.0",
     "ajv-formats": "^3.0.1",
     "js-yaml": "^4.1.1",
     "minimatch": "^10.1.1",
