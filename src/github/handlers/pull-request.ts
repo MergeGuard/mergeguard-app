@@ -91,6 +91,11 @@ export async function handlePullRequest(
       void analyticsService.captureRepositoryConnected(context).catch((error) => {
         context.log.warn({ error, repo: context.payload.repository.full_name, pull_number: pr.number }, 'Failed to capture repository_connected event');
       });
+    } else if (analyticsService) {
+      context.log.debug(
+        { ...prIdentifier, repositoryWasCreated },
+        'Skipping repository_connected analytics event because repository was already tracked',
+      );
     }
 
     // Check if organization has exceeded their plan limit
@@ -145,6 +150,12 @@ export async function handlePullRequest(
   }
 
   if (!config.rules.length) {
+    if (analyticsService) {
+      context.log.debug(
+        { ...prIdentifier, configPath: 'mergeguard.yml' },
+        'Skipping pull_request_enforced analytics event because no MergeGuard rules were configured',
+      );
+    }
     context.log.info(prIdentifier, 'No rules configured, creating neutral check');
     await createNoRulesCheck(context, pr.head.sha);
     await prService.postNoConfigCommentIfNeeded(owner, repo, pr.number, prIdentifier);
@@ -188,6 +199,15 @@ export async function handlePullRequest(
     }).catch((error) => {
       context.log.warn({ error, repo: context.payload.repository.full_name, pull_number: pr.number }, 'Failed to capture pull_request_enforced event');
     });
+  } else if (analyticsService) {
+    context.log.debug(
+      {
+        ...prIdentifier,
+        matchedRuleCount: matchedRules.length,
+        totalRuleCount: evaluations.length,
+      },
+      'Skipping pull_request_enforced analytics event because no rules matched this pull request',
+    );
   }
   
   // Create specific title based on blocking reason

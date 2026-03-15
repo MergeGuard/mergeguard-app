@@ -94,6 +94,15 @@ export class AnalyticsService {
     extraProperties: Record<string, string | number | boolean | string[] | null | undefined>,
   ): Promise<void> {
     if (!this.analyticsClient.enabled) {
+      this.logger.debug(
+        {
+          eventName,
+          delivery_id: context.id,
+          repository_id: context.payload.repository.id,
+          pull_number: context.payload.pull_request.number,
+        },
+        'Skipping analytics event because PostHog is disabled',
+      );
       return;
     }
 
@@ -109,12 +118,33 @@ export class AnalyticsService {
     });
 
     if (!isFirst) {
+      this.logger.debug(
+        {
+          eventName,
+          delivery_id: context.id,
+          repository_id: context.payload.repository.id,
+          pull_number: context.payload.pull_request.number,
+        },
+        'Skipping analytics event because it was already recorded for this repository',
+      );
       return;
     }
 
     const attribution = installationId
       ? await this.installationAttributionRepository.findByGitHubInstallationId(installationId)
       : null;
+
+    this.logger.debug(
+      {
+        eventName,
+        delivery_id: context.id,
+        github_installation_id: installationId,
+        repository_id: context.payload.repository.id,
+        pull_number: context.payload.pull_request.number,
+        has_attribution: attribution !== null,
+      },
+      'Capturing repository analytics event',
+    );
 
     await this.analyticsClient.capture({
       event: eventName,
@@ -151,6 +181,14 @@ export class AnalyticsService {
     extraProperties: Record<string, string | number | boolean | string[] | null | undefined>,
   ): Promise<void> {
     if (!this.analyticsClient.enabled) {
+      this.logger.debug(
+        {
+          eventName,
+          delivery_id: context.id,
+          github_installation_id: context.payload.installation?.id ?? null,
+        },
+        'Skipping installation lifecycle analytics event because PostHog is disabled',
+      );
       return;
     }
 
@@ -158,6 +196,16 @@ export class AnalyticsService {
     const attribution = installationId
       ? await this.installationAttributionRepository.findByGitHubInstallationId(installationId)
       : null;
+
+    this.logger.debug(
+      {
+        eventName,
+        delivery_id: context.id,
+        github_installation_id: installationId,
+        has_attribution: attribution !== null,
+      },
+      'Capturing installation lifecycle analytics event',
+    );
 
     await this.analyticsClient.capture({
       event: eventName,
