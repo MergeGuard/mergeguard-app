@@ -23,11 +23,11 @@
     "@types/js-yaml": "^4.0.9",
     "@slack/bolt": "^4.6.0",
     "@slack/web-api": "^7.13.0",
-    "ajv": "^8.17.1",
+    "ajv": "^8.18.0",
     "ajv-formats": "^3.0.1",
     "js-yaml": "^4.1.1",
     "minimatch": "^10.2.0",
-    "pg-promise": "^12.3.0",
+    "pg-promise": "^12.6.1",
     "probot": "^14.2.4",
     "typescript": "^5.5.4",
     "yaml": "^2.5.1"
@@ -39,7 +39,7 @@
     "@types/node": "^25.0.10",
     "@types/pg": "^8.11.10",
     "jest": "^30.2.0",
-    "nock": "^14.0.10",
+    "nock": "^14.0.11",
     "smee-client": "^5.0.0",
     "ts-jest": "^29.4.6",
     "ts-node-dev": "^2.0.0"

@@ -58,6 +58,10 @@ export interface ResolvedConfig {
   app: {
     logLevel: string;
   };
+  analytics: {
+    posthogKey?: string;
+    posthogHost: string;
+  };
 }
 
 /**
@@ -145,6 +149,10 @@ export class ConfigService {
       app: {
         logLevel,
       },
+      analytics: {
+        posthogKey: process.env.POSTHOG_KEY,
+        posthogHost: process.env.POSTHOG_HOST || 'https://us.i.posthog.com',
+      },
     };
 
     this.logger?.info(
@@ -153,6 +161,7 @@ export class ConfigService {
         slack: { port: resolved.slack.port, workspaceCount: resolved.slack.workspaces.size },
         database: resolved.database ? { enabled: true, maxConnections: resolved.database.maxConnections } : { enabled: false },
         app: { logLevel: resolved.app.logLevel },
+        analytics: { enabled: !!resolved.analytics.posthogKey, posthogHost: resolved.analytics.posthogHost },
       },
       'Configuration resolved'
     );

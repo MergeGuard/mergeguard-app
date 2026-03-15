@@ -1,4 +1,4 @@
-import pgPromise, { IDatabase, IMain, ITask } from 'pg-promise';
+import pgPromise, { IDatabase, IMain } from 'pg-promise';
 import { Logger } from '../logger';
 
 /**
@@ -31,7 +31,7 @@ export interface DatabaseClient {
   /**
    * Execute multiple queries in a transaction
    */
-  tx<T>(callback: (t: any) => Promise<T>): Promise<T>;
+  tx<T>(callback: (t: DatabaseClient) => Promise<T>): Promise<T>;
 
   /**
    * Test database connection
@@ -104,8 +104,62 @@ export function createDatabaseClient(
       await db.none(sql, params);
     },
 
-    async tx<T>(callback: (t: ITask<unknown>) => Promise<T>): Promise<T> {
-      return db.tx(callback);
+    async tx<T>(callback: (t: DatabaseClient) => Promise<T>): Promise<T> {
+      return db.tx(async (task) => {
+        const transactionalClient: DatabaseClient = {
+          async query<U = any>(sql: string, params?: any[]): Promise<U[]> {
+            return task.any(sql, params) as Promise<U[]>;
+          },
+
+          async one<U = any>(sql: string, params?: any[]): Promise<U> {
+            return task.one(sql, params) as Promise<U>;
+          },
+
+          async oneOrNone<U = any>(sql: string, params?: any[]): Promise<U | null> {
+            return task.oneOrNone(sql, params) as Promise<U | null>;
+          },
+
+          async none(sql: string, params?: any[]): Promise<void> {
+            await task.none(sql, params);
+          },
+
+          async tx<V>(nestedCallback: (nestedTask: DatabaseClient) => Promise<V>): Promise<V> {
+            return task.tx(async (nested: any) => {
+              const nestedClient: DatabaseClient = {
+                query<W = any>(sql: string, params?: any[]) {
+                  return nested.any(sql, params) as Promise<W[]>;
+                },
+                one<W = any>(sql: string, params?: any[]) {
+                  return nested.one(sql, params) as Promise<W>;
+                },
+                oneOrNone<W = any>(sql: string, params?: any[]) {
+                  return nested.oneOrNone(sql, params) as Promise<W | null>;
+                },
+                async none(sql: string, params?: any[]) {
+                  await nested.none(sql, params);
+                },
+                tx<X>(cb: (nestedTaskClient: DatabaseClient) => Promise<X>) {
+                  return transactionalClient.tx(cb);
+                },
+                async testConnection(): Promise<void> {
+                  await nested.one('SELECT 1 as connection_test');
+                },
+                close(): void {},
+              };
+
+              return nestedCallback(nestedClient);
+            });
+          },
+
+          async testConnection(): Promise<void> {
+            await task.one('SELECT 1 as connection_test');
+          },
+
+          close(): void {},
+        };
+
+        return callback(transactionalClient);
+      });
     },
 
     async testConnection(): Promise<void> {
