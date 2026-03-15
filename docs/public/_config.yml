@@ -2,6 +2,9 @@ title: MergeGuard
 description: Smart, policy-driven pull request automation for GitHub
 baseurl: ""
 url: "https://docs.mergeguard.dev"
+posthog:
+  host: "https://us.i.posthog.com"
+  key: "phc_5tIlrjE3JjxG6omxzdJb8sB0P6hK2YX1P5v0Xc0OAa1"
 
 # Favicons
 favicon:
