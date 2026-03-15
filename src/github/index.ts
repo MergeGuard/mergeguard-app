@@ -3,7 +3,18 @@ import { handlePullRequest } from './handlers/pull-request';
 import { handlePullRequestClosed } from './handlers/pr-closed';
 import { createDatabaseClient, DatabaseClient } from './db-client';
 import { WebhookValidationService } from '../domain/webhook-validation.service';
+import { AnalyticsService } from '../domain/analytics.service';
 import { ConfigService } from '../app-config';
+import { createAnalyticsClient } from '../analytics/posthog';
+import {
+  AnalyticsSubjectEventRepository,
+  InstallationAttributionRepository,
+  WebhookDeliveryRepository,
+} from './repositories';
+
+interface GitHubAppDependencies {
+  dbClient?: DatabaseClient;
+}
 
 /**
  * Pull request events that trigger MergeGuard evaluation.
@@ -25,6 +36,7 @@ const PULL_REQUEST_EVENTS = [
  */
 function withOrgValidation(
   validationService: WebhookValidationService | undefined,
+  webhookDeliveryRepository: WebhookDeliveryRepository | undefined,
   handler: (context: any) => Promise<void>,
   eventType: string
 ): (context: any) => Promise<void> {
@@ -47,6 +59,23 @@ function withOrgValidation(
           return;
         }
       }
+
+      if (webhookDeliveryRepository) {
+        const isNewDelivery = await webhookDeliveryRepository.recordIfNew({
+          provider: 'github',
+          deliveryId: context.id,
+          eventType: context.name,
+          action: context.payload.action ?? null,
+        });
+
+        if (!isNewDelivery) {
+          context.log.info(
+            { delivery_id: context.id, eventType: context.name, action: context.payload.action ?? null },
+            `Duplicate delivery detected - ignoring ${eventType} webhook`
+          );
+          return;
+        }
+      }
       
       await handler(context);
     } catch (error) {
@@ -60,19 +89,26 @@ function withOrgValidation(
  *
  * Enforces configurable review rules on pull requests.
  */
-export async function initializeGitHubApp(app: Probot, configService: ConfigService): Promise<void> {
+export async function initializeGitHubApp(
+  app: Probot,
+  configService: ConfigService,
+  dependencies?: GitHubAppDependencies,
+): Promise<void> {
   const config = configService.getResolvedConfig();
   
   // Initialize database client if configured
   let dbClient: DatabaseClient | undefined;
   let validationService: WebhookValidationService | undefined;
+  let webhookDeliveryRepository: WebhookDeliveryRepository | undefined;
+  const analyticsClient = createAnalyticsClient(app.log, config.analytics);
+  let analyticsService: AnalyticsService | undefined;
   
-  if (config.database) {
+  if (config.database || dependencies?.dbClient) {
     app.log.info('Initializing database connection for webhook validation');
-    dbClient = createDatabaseClient(
-      config.database.connectionString,
+    dbClient = dependencies?.dbClient ?? createDatabaseClient(
+      config.database!.connectionString,
       app.log,
-      config.database.maxConnections
+      config.database!.maxConnections
     );
     
     // Test database connection and fail startup if unavailable
@@ -84,6 +120,13 @@ export async function initializeGitHubApp(app: Probot, configService: ConfigServ
     }
     
     validationService = new WebhookValidationService(dbClient, app.log);
+    webhookDeliveryRepository = new WebhookDeliveryRepository(dbClient, app.log);
+    analyticsService = new AnalyticsService(
+      analyticsClient,
+      new InstallationAttributionRepository(dbClient, app.log),
+      new AnalyticsSubjectEventRepository(dbClient, app.log),
+      app.log,
+    );
   } else {
     app.log.warn('Database not configured - organization validation disabled');
   }
@@ -96,24 +139,39 @@ export async function initializeGitHubApp(app: Probot, configService: ConfigServ
   // Pull request events
   app.on(
     [...PULL_REQUEST_EVENTS],
-    withOrgValidation(validationService, (context) => handlePullRequest(context, validationService), 'pull_request')
+    withOrgValidation(
+      validationService,
+      webhookDeliveryRepository,
+      (context) => handlePullRequest(context, validationService, analyticsService),
+      'pull_request'
+    )
   );
 
   // Re-evaluate when reviews are submitted (for approval changes)
   app.on(
     'pull_request_review.submitted',
-    withOrgValidation(validationService, (context) => handlePullRequest(context as any, validationService), 'pull_request_review')
+    withOrgValidation(
+      validationService,
+      webhookDeliveryRepository,
+      (context) => handlePullRequest(context as any, validationService, analyticsService),
+      'pull_request_review'
+    )
   );
 
   // Re-evaluate dependent PRs when a parent PR is merged
   app.on(
     'pull_request.closed',
-    withOrgValidation(validationService, handlePullRequestClosed, 'pull_request.closed')
+    withOrgValidation(
+      validationService,
+      webhookDeliveryRepository,
+      handlePullRequestClosed,
+      'pull_request.closed'
+    )
   );
 
   // Re-evaluate when external check suites complete (for auto-merge and check status updates)
   // Using check_suite instead of check_run reduces webhooks dramatically (1 event per suite vs N events per check)
-  app.on('check_suite.completed', withOrgValidation(validationService, async (context) => {
+  app.on('check_suite.completed', withOrgValidation(validationService, webhookDeliveryRepository, async (context) => {
     // Ignore check suites from MergeGuard itself to avoid infinite loops
     const appSlug = context.payload.check_suite.app?.slug;
     const appName = context.payload.check_suite.app?.name;
@@ -145,13 +203,13 @@ export async function initializeGitHubApp(app: Probot, configService: ConfigServ
         },
       };
 
-      await handlePullRequest(syntheticContext as any, validationService);
+      await handlePullRequest(syntheticContext as any, validationService, analyticsService);
     }
   }, 'check_suite.completed'));
 
   // Re-evaluate when commit statuses change (older Status API, used by some CI tools)
   // This complements check_suite.completed for the Status API
-  app.on('status', withOrgValidation(validationService, async (context) => {
+  app.on('status', withOrgValidation(validationService, webhookDeliveryRepository, async (context) => {
     // Only react to success or failure states (ignore pending to reduce noise)
     const state = context.payload.state;
     if (state !== 'success' && state !== 'failure') {
@@ -200,7 +258,7 @@ export async function initializeGitHubApp(app: Probot, configService: ConfigServ
         },
       };
 
-      await handlePullRequest(syntheticContext as any, validationService);
+      await handlePullRequest(syntheticContext as any, validationService, analyticsService);
     }
   }, 'status'));
 

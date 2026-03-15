@@ -13,6 +13,11 @@ export interface Repository {
   created_at: Date;
 }
 
+export interface CreateOrGetRepositoryResult {
+  repository: Repository;
+  wasCreated: boolean;
+}
+
 /**
  * Input for creating a new repository record
  */
@@ -51,24 +56,29 @@ export class RepositoryRepository {
    * Uses INSERT ... ON CONFLICT DO NOTHING for idempotent inserts.
    * Returns the repository record (either newly created or existing).
    */
-  async createOrGet(input: CreateRepositoryInput): Promise<Repository> {
+  async createOrGet(input: CreateRepositoryInput): Promise<CreateOrGetRepositoryResult> {
     this.logger.debug({ input }, 'Creating or getting repository');
 
-    // Try to insert, do nothing on conflict
-    await this.db.none(
+    const inserted = await this.db.oneOrNone<{ id: string }>(
       `INSERT INTO repositories (id, org_id, github_repo_id, name, default_branch)
        VALUES (gen_random_uuid(), $1, $2, $3, $4)
-       ON CONFLICT (org_id, github_repo_id) DO NOTHING`,
+       ON CONFLICT (org_id, github_repo_id) DO NOTHING
+       RETURNING id`,
       [input.org_id, input.github_repo_id, input.name, input.default_branch || null]
     );
 
     // Fetch the record (either just inserted or already existing)
-    return this.db.one<Repository>(
+    const repository = await this.db.one<Repository>(
       `SELECT id, org_id, github_repo_id, name, default_branch, created_at
        FROM repositories
        WHERE org_id = $1 AND github_repo_id = $2`,
       [input.org_id, input.github_repo_id]
     );
+
+    return {
+      repository,
+      wasCreated: inserted !== null,
+    };
   }
 
   /**

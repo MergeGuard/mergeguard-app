@@ -6,13 +6,15 @@ import { createCheckRun, createNoRulesCheck, createInvalidConfigCheck, CheckConc
 import { GitHubClient } from '../client';
 import { PullRequestService } from '../../domain/pr-service';
 import { WebhookValidationService } from '../../domain/webhook-validation.service';
+import { AnalyticsService } from '../../domain/analytics.service';
 
 /**
  * Handles pull request events and enforces review rules.
  */
 export async function handlePullRequest(
   context: Context<'pull_request'>,
-  validationService?: WebhookValidationService
+  validationService?: WebhookValidationService,
+  analyticsService?: AnalyticsService,
 ): Promise<void> {
   const pr = context.payload.pull_request;
   const prIdentifier = createPullRequestIdentifier(context);
@@ -68,7 +70,7 @@ export async function handlePullRequest(
       return;
     }
 
-    const { pr: prRecord } = await validationService.track({
+    const { pr: prRecord, repositoryWasCreated } = await validationService.track({
       org_id: org.id,
       github_repo_id: context.payload.repository.id,
       repo_name: context.payload.repository.full_name,
@@ -84,6 +86,12 @@ export async function handlePullRequest(
       },
       'PR tracked in database'
     );
+
+    if (repositoryWasCreated && analyticsService) {
+      void analyticsService.captureRepositoryConnected(context).catch((error) => {
+        context.log.warn({ error, repo: context.payload.repository.full_name, pull_number: pr.number }, 'Failed to capture repository_connected event');
+      });
+    }
 
     // Check if organization has exceeded their plan limit
     const currentUsage = await validationService.getCurrentUsage(org.id);
@@ -172,6 +180,15 @@ export async function handlePullRequest(
   const isBlockedByBranchProtection = checkStatus.mergeState?.blockedByProtection ?? false;
 
   const conclusion: CheckConclusion = (unmetRules.length > 0 || hasUnmergedDependency || isBlockedByBranchProtection) ? 'action_required' : 'success';
+
+  if (analyticsService && matchedRules.length > 0) {
+    void analyticsService.capturePullRequestEnforced(context, {
+      matchedRuleNames: matchedRules.map((rule) => rule.rule.name),
+      conclusion,
+    }).catch((error) => {
+      context.log.warn({ error, repo: context.payload.repository.full_name, pull_number: pr.number }, 'Failed to capture pull_request_enforced event');
+    });
+  }
   
   // Create specific title based on blocking reason
   let title: string;

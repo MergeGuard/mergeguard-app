@@ -152,3 +152,85 @@ COMMENT ON COLUMN billing_periods.updated_at IS 'Timestamp of last update (typic
 
 -- Reset search path
 RESET search_path;
+
+-- Webhook delivery ledger for idempotency (GitHub webhooks)
+CREATE TABLE IF NOT EXISTS admin.webhook_deliveries (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  provider    TEXT NOT NULL,
+  delivery_id TEXT NOT NULL,
+  event_type  TEXT NOT NULL,
+  action      TEXT NULL,
+  received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (provider, delivery_id)
+);
+
+COMMENT ON TABLE admin.webhook_deliveries IS 'Webhook delivery ledger used to deduplicate inbound provider webhooks';
+COMMENT ON COLUMN admin.webhook_deliveries.id IS 'Internal UUID for the webhook delivery ledger row';
+COMMENT ON COLUMN admin.webhook_deliveries.provider IS 'Webhook provider name (for example github)';
+COMMENT ON COLUMN admin.webhook_deliveries.delivery_id IS 'Provider-supplied delivery identifier used for idempotency';
+COMMENT ON COLUMN admin.webhook_deliveries.event_type IS 'Webhook event type reported by the provider';
+COMMENT ON COLUMN admin.webhook_deliveries.action IS 'Optional webhook action/subtype reported by the provider payload';
+COMMENT ON COLUMN admin.webhook_deliveries.received_at IS 'Timestamp when this webhook delivery was first accepted by MergeGuard';
+
+CREATE TABLE IF NOT EXISTS admin.github_installation_attributions (
+  id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  github_installation_id BIGINT NOT NULL UNIQUE,
+  install_session_id     TEXT NULL,
+  anon_id                TEXT NULL,
+  session_id             TEXT NULL,
+  utm_source             TEXT NULL,
+  utm_medium             TEXT NULL,
+  utm_campaign           TEXT NULL,
+  utm_term               TEXT NULL,
+  utm_content            TEXT NULL,
+  setup_action           TEXT NULL,
+  account_id             BIGINT NULL,
+  account_login          TEXT NULL,
+  account_type           TEXT NULL,
+  linked_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE admin.github_installation_attributions IS 'Maps a GitHub App installation to the marketing/install-session attribution captured during setup';
+COMMENT ON COLUMN admin.github_installation_attributions.id IS 'Internal UUID for the installation attribution row';
+COMMENT ON COLUMN admin.github_installation_attributions.github_installation_id IS 'GitHub App installation ID used by backend webhooks to recover attribution';
+COMMENT ON COLUMN admin.github_installation_attributions.install_session_id IS 'Durable install-session identifier created in the UI before redirecting to GitHub';
+COMMENT ON COLUMN admin.github_installation_attributions.anon_id IS 'Anonymous PostHog distinct ID captured from the landing/install session';
+COMMENT ON COLUMN admin.github_installation_attributions.session_id IS 'PostHog session ID associated with the install session';
+COMMENT ON COLUMN admin.github_installation_attributions.utm_source IS 'UTM source value captured during the install session';
+COMMENT ON COLUMN admin.github_installation_attributions.utm_medium IS 'UTM medium value captured during the install session';
+COMMENT ON COLUMN admin.github_installation_attributions.utm_campaign IS 'UTM campaign value captured during the install session';
+COMMENT ON COLUMN admin.github_installation_attributions.utm_term IS 'UTM term value captured during the install session';
+COMMENT ON COLUMN admin.github_installation_attributions.utm_content IS 'UTM content value captured during the install session';
+COMMENT ON COLUMN admin.github_installation_attributions.setup_action IS 'GitHub setup action from the setup URL flow, typically install or update';
+COMMENT ON COLUMN admin.github_installation_attributions.account_id IS 'GitHub account ID that owns the installation at the time attribution was linked';
+COMMENT ON COLUMN admin.github_installation_attributions.account_login IS 'GitHub account login that owns the installation at the time attribution was linked';
+COMMENT ON COLUMN admin.github_installation_attributions.account_type IS 'GitHub account type for the installation owner, such as User or Organization';
+COMMENT ON COLUMN admin.github_installation_attributions.linked_at IS 'Timestamp when attribution was first linked to the installation';
+COMMENT ON COLUMN admin.github_installation_attributions.updated_at IS 'Timestamp when the installation attribution row was last refreshed';
+
+CREATE INDEX IF NOT EXISTS idx_admin_github_installation_attributions_account_id
+  ON admin.github_installation_attributions(account_id);
+
+CREATE TABLE IF NOT EXISTS admin.analytics_subject_events (
+  id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_name             TEXT NOT NULL,
+  subject_type           TEXT NOT NULL,
+  subject_id             TEXT NOT NULL,
+  github_installation_id BIGINT NULL,
+  first_delivery_id      TEXT NULL,
+  created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (event_name, subject_type, subject_id)
+);
+
+COMMENT ON TABLE admin.analytics_subject_events IS 'Once-only analytics ledger keyed by event name and business subject';
+COMMENT ON COLUMN admin.analytics_subject_events.id IS 'Internal UUID for the analytics subject event row';
+COMMENT ON COLUMN admin.analytics_subject_events.event_name IS 'Analytics event name emitted for this subject, such as repository_connected';
+COMMENT ON COLUMN admin.analytics_subject_events.subject_type IS 'Business subject category used for uniqueness, such as repository';
+COMMENT ON COLUMN admin.analytics_subject_events.subject_id IS 'Stable identifier for the business subject, stored as text for cross-entity reuse';
+COMMENT ON COLUMN admin.analytics_subject_events.github_installation_id IS 'GitHub installation ID associated with the first emission of this subject event';
+COMMENT ON COLUMN admin.analytics_subject_events.first_delivery_id IS 'Webhook delivery ID that first claimed this subject event in the ledger';
+COMMENT ON COLUMN admin.analytics_subject_events.created_at IS 'Timestamp when this subject event was first recorded';
+
+CREATE INDEX IF NOT EXISTS idx_admin_analytics_subject_events_installation
+  ON admin.analytics_subject_events(github_installation_id);

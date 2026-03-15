@@ -48,27 +48,36 @@ export class WebhookValidationService {
   async track(input: TrackPrInput): Promise<{
     repo: Repository;
     pr: Pr;
+    repositoryWasCreated: boolean;
   }> {
     this.logger.debug({ input }, 'Tracking PR (org already validated)');
 
-    // Get or create repository record
-    const repo = await this.repoRepo.createOrGet({
-      org_id: input.org_id,
-      github_repo_id: input.github_repo_id,
-      name: input.repo_name,
-      default_branch: input.repo_default_branch,
-    });
+    const { repo, pr, repositoryWasCreated } = await this.db.tx(async (tx) => {
+      const repoRepo = new RepositoryRepository(tx, this.logger);
+      const prRepo = new PrRepository(tx, this.logger);
+      const { repository, wasCreated } = await repoRepo.createOrGet({
+        org_id: input.org_id,
+        github_repo_id: input.github_repo_id,
+        name: input.repo_name,
+        default_branch: input.repo_default_branch,
+      });
 
-    this.logger.debug(
-      { repo_id: repo.id, github_repo_id: input.github_repo_id },
-      'Repository record resolved'
-    );
+      this.logger.debug(
+        { repo_id: repository.id, github_repo_id: input.github_repo_id, repositoryWasCreated: wasCreated },
+        'Repository record resolved'
+      );
 
-    // Track PR evaluation
-    const pr = await this.prRepo.createOrGet({
-      org_id: input.org_id,
-      repo_id: repo.id,
-      pr_number: input.pr_number,
+      const pr = await prRepo.createOrGet({
+        org_id: input.org_id,
+        repo_id: repository.id,
+        pr_number: input.pr_number,
+      });
+
+      return {
+        repo: repository,
+        pr,
+        repositoryWasCreated: wasCreated,
+      };
     });
 
     this.logger.info(
@@ -81,7 +90,7 @@ export class WebhookValidationService {
       'PR tracked in database'
     );
 
-    return { repo, pr };
+    return { repo, pr, repositoryWasCreated };
   }
 
   /**
