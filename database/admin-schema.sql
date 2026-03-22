@@ -76,16 +76,6 @@ INSERT INTO admin.organizations (github_org_id, github_org_login)
 VALUES (249956787, 'MergeGuard')
 ON CONFLICT (github_org_id) DO NOTHING;
 
--- Active teams subscription for MergeGuard org
-INSERT INTO admin.subscriptions (org_id, plan_id, status, started_at)
-SELECT o.id, p.id, 'active', NOW()
-FROM admin.organizations o, admin.plans p
-WHERE o.github_org_id = 249956787 AND p.code = 'teams'
-  AND NOT EXISTS (
-    SELECT 1 FROM admin.subscriptions s 
-    WHERE s.org_id = o.id AND s.status = 'active'
-  );
-
 -- ============================================================================
 -- SUBSCRIPTIONS
 -- ============================================================================
@@ -119,6 +109,16 @@ COMMENT ON COLUMN subscriptions.created_at IS 'Timestamp when subscription was c
 COMMENT ON COLUMN subscriptions.updated_at IS 'Timestamp of last update to subscription';
 COMMENT ON COLUMN subscriptions.stripe_customer_id IS 'Stripe customer ID for paid subscriptions';
 COMMENT ON COLUMN subscriptions.stripe_subscription_id IS 'Stripe subscription ID for paid subscriptions';
+
+-- Active teams subscription for MergeGuard org
+INSERT INTO admin.subscriptions (org_id, plan_id, status, started_at)
+SELECT o.id, p.id, 'active', NOW()
+FROM admin.organizations o, admin.plans p
+WHERE o.github_org_id = 249956787 AND p.code = 'teams'
+  AND NOT EXISTS (
+    SELECT 1 FROM admin.subscriptions s
+    WHERE s.org_id = o.id AND s.status = 'active'
+  );
 
 -- ============================================================================
 -- BILLING PERIODS
