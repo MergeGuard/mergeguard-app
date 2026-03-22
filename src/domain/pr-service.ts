@@ -53,6 +53,25 @@ export class PullRequestService {
     return result;
   }
 
+  private isMergeStateReadyForRequiredChecks(
+    mergeState: { mergeable: boolean | null; mergeableState: string | null; blockedByProtection: boolean },
+  ): boolean {
+    if (mergeState.blockedByProtection) {
+      return false;
+    }
+
+    if (mergeState.mergeable === null) {
+      return false;
+    }
+
+    return (
+      mergeState.mergeableState !== null &&
+      mergeState.mergeableState !== 'unknown' &&
+      mergeState.mergeableState !== 'blocked' &&
+      mergeState.mergeableState !== 'unstable'
+    );
+  }
+
   /**
    * Auto-merge a pull request if requirements are met.
    */
@@ -71,35 +90,26 @@ export class PullRequestService {
       'Attempting to auto-merge PR',
     );
 
+    let mergeStateReadyForChecks = !requireChecks;
+
     // First, check if GitHub says the PR is blocked by branch protection
     // This catches required status checks that haven't been reported yet
     try {
       const mergeState = await this.githubClient.getPullRequestMergeState(owner, repo, pull_number);
-      
-      if (mergeState.blockedByProtection) {
+
+      if (requireChecks && !this.isMergeStateReadyForRequiredChecks(mergeState)) {
         this.logger.info(
           { ...prIdentifier, mergeableState: mergeState.mergeableState },
-          'PR is blocked by branch protection, skipping auto-merge',
+          'Auto-merge skipped because GitHub merge state is unstable/blocked/unknown',
         );
         return {
           success: false,
           merged: false,
-          message: `Blocked by branch protection (state: ${mergeState.mergeableState || 'unknown'})`,
+          message: `Waiting for GitHub merge readiness (state: ${mergeState.mergeableState || 'unknown'})`,
         };
       }
 
-      // If mergeable state is unknown, GitHub is still computing - don't attempt merge
-      if (mergeState.mergeable === null || mergeState.mergeableState === 'unknown') {
-        this.logger.info(
-          { ...prIdentifier, mergeableState: mergeState.mergeableState },
-          'PR mergeability is still being computed, skipping auto-merge',
-        );
-        return {
-          success: false,
-          merged: false,
-          message: 'Waiting for GitHub to compute mergeability',
-        };
-      }
+      mergeStateReadyForChecks = true;
     } catch (error) {
       this.logger.warn(
         { ...prIdentifier, error },
@@ -128,6 +138,18 @@ export class PullRequestService {
           headSha,
           ['MergeGuard'], // Exclude our own check
         );
+      }
+
+      if (!mergeStateReadyForChecks) {
+        this.logger.info(
+          prIdentifier,
+          'Auto-merge skipped because GitHub merge state is unstable/blocked/unknown',
+        );
+        return {
+          success: false,
+          merged: false,
+          message: 'Waiting for GitHub merge readiness',
+        };
       }
 
       if (!checksExist) {

@@ -181,6 +181,9 @@ export async function handlePullRequest(
   const evaluations = filterByPriority(allEvaluations);
   const matchedRules = evaluations.filter((e) => e.matched);
   const unmetRules = matchedRules.filter((e) => e.unmetReasons.length > 0);
+  const checksRequiredForActions = requiresChecksForActions(matchedRules);
+  const actionsBlockedByChecks =
+    checksRequiredForActions && !isMergeStateReadyForActions(checkStatus.mergeState);
 
   logRuleEvaluations(context, prIdentifier, evaluations);
 
@@ -258,7 +261,15 @@ export async function handlePullRequest(
 
   // Execute actions only when all requirements are satisfied
   if (conclusion === 'success') {
-    await executeActions(context, matchedRules, prIdentifier, prService, checkStatus, prContext);
+    await executeActions(
+      context,
+      matchedRules,
+      prIdentifier,
+      prService,
+      checkStatus,
+      prContext,
+      actionsBlockedByChecks,
+    );
   }
 
   context.log.info(
@@ -283,6 +294,7 @@ async function executeActions(
   prService: PullRequestService,
   checkStatus: { passing: number; total: number; checks: any[] },
   prContext: PullRequestContext,
+  actionsBlockedByChecks: boolean,
 ): Promise<void> {
   const owner = context.payload.repository.owner.login;
   const repo = context.payload.repository.name;
@@ -292,14 +304,37 @@ async function executeActions(
   // Auto-approve if configured (explicit === true check to avoid truthy issues)
   const autoApproveRules = matchedRules.filter((e) => e.rule.action?.autoApprove === true);
   if (autoApproveRules.length > 0) {
-    const ruleNames = autoApproveRules.map((e) => e.rule.name);
-    context.log.info({ ruleNames }, 'Executing auto-approve for matched rules');
-    await prService.autoApprovePullRequest(owner, repo, pull_number, ruleNames, prIdentifier, prContext.approvals);
+    if (actionsBlockedByChecks) {
+      context.log.info(
+        {
+          ...prIdentifier,
+          ruleNames: autoApproveRules.map((e) => e.rule.name),
+          mergeableState: (checkStatus as ExtendedCheckStatus).mergeState?.mergeableState,
+        },
+        'Auto-approve skipped because checks not ready',
+      );
+    } else {
+      const ruleNames = autoApproveRules.map((e) => e.rule.name);
+      context.log.info({ ruleNames }, 'Executing auto-approve for matched rules');
+      await prService.autoApprovePullRequest(owner, repo, pull_number, ruleNames, prIdentifier, prContext.approvals);
+    }
   }
 
   // Auto-merge if configured
   const autoMergeRules = matchedRules.filter((e) => e.rule.action?.autoMerge);
   if (autoMergeRules.length > 0) {
+    if (actionsBlockedByChecks) {
+      context.log.info(
+        {
+          ...prIdentifier,
+          ruleNames: autoMergeRules.map((e) => e.rule.name),
+          mergeableState: (checkStatus as ExtendedCheckStatus).mergeState?.mergeableState,
+        },
+        'Auto-merge skipped because checks not ready',
+      );
+      return;
+    }
+
     const autoMergeConfig = autoMergeRules[0].rule.action!.autoMerge!;
     const requireChecks = autoMergeConfig.requireChecks ?? true;
     const mergeMethod = autoMergeConfig.mergeMethod ?? 'merge';
@@ -439,6 +474,34 @@ export interface ExtendedCheckStatus {
   };
 }
 
+function requiresChecksForActions(matchedRules: RuleEvaluation[]): boolean {
+  return matchedRules.some((evaluation) => evaluation.rule.action?.autoMerge?.requireChecks === true);
+}
+
+function isMergeStateReadyForActions(
+  mergeState?: ExtendedCheckStatus['mergeState'],
+): boolean {
+  if (!mergeState) {
+    return false;
+  }
+
+  if (mergeState.blockedByProtection) {
+    return false;
+  }
+
+  if (mergeState.mergeable === null) {
+    return false;
+  }
+
+  const mergeableState = mergeState.mergeableState;
+  return (
+    mergeableState !== null &&
+    mergeableState !== 'unknown' &&
+    mergeableState !== 'blocked' &&
+    mergeableState !== 'unstable'
+  );
+}
+
 /**
  * Get the status of all checks for the PR, including GitHub's merge state.
  * Extracts merge state directly from the PR object to avoid an extra API call.
@@ -460,7 +523,7 @@ async function getCheckStatus(
   let mergeable = (pr as any).mergeable as boolean | null | undefined;
   let mergeableState = (pr as any).mergeable_state as string | null | undefined;
 
-  if (mergeable === undefined && mergeableState === undefined) {
+  if (mergeable === undefined || mergeableState === undefined) {
     context.log.debug(
       { pull_number: pr.number },
       'PR object missing merge state fields, fetching from API',
