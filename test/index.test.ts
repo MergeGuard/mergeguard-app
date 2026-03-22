@@ -1251,6 +1251,18 @@ rules:
   });
 
   describe('Auto-approve behavior', () => {
+    const gatedAutoApproveConfig = `
+rules:
+  - name: "Small change gated by checks"
+    if:
+      maxLocChanged: 10
+    action:
+      autoApprove: true
+      autoMerge:
+        requireChecks: true
+        mergeMethod: "squash"
+`;
+
     it('does NOT auto-approve when rule has autoMerge but not autoApprove', async () => {
       const config = `
 rules:
@@ -1382,5 +1394,153 @@ rules:
       expect(checkCreate.isDone()).toBe(true);
       expect(approveCall.isDone()).toBe(true);
     });
+
+    it('does NOT auto-approve or auto-merge when requireChecks is true and merge state is unknown with no checks yet', async () => {
+      mockConfigFound(gatedAutoApproveConfig);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/utils.ts', additions: 2, deletions: 1 }]);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/reviews')
+        .query(true)
+        .reply(200, []);
+
+      mockPRList([]);
+      mockCheckRuns('small123abc');
+      mockCommentOperations();
+
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.conclusion).toBe('success');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2')
+        .reply(200, { mergeable: null, mergeable_state: 'unknown' });
+
+      await probot.receive({
+        id: '12',
+        name: 'pull_request',
+        payload: pullRequestOpenedSmall as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
+
+    it('does NOT auto-approve or auto-merge on status re-evaluation when merge state is unstable', async () => {
+      mockConfigFound(gatedAutoApproveConfig);
+
+      const associatedPullRequest = JSON.parse(JSON.stringify(pullRequestOpenedSmall.pull_request));
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/commits/small123abc/pulls')
+        .reply(200, [associatedPullRequest]);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/utils.ts', additions: 2, deletions: 1 }]);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/reviews')
+        .query(true)
+        .reply(200, []);
+
+      mockPRList([]);
+      mockCheckRuns('small123abc', [
+        { id: 1, name: 'ci', status: 'completed', conclusion: 'success' },
+      ]);
+      mockCommentOperations();
+
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.conclusion).toBe('success');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2')
+        .reply(200, { mergeable: true, mergeable_state: 'unstable' });
+
+      await probot.receive({
+        id: '13',
+        name: 'status',
+        payload: {
+          sha: 'small123abc',
+          state: 'success',
+          context: 'ci',
+          repository: pullRequestOpenedSmall.repository,
+          installation: pullRequestOpenedSmall.installation,
+        } as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
+
+    it('auto-approves and auto-merges when requireChecks is true and GitHub reports a clean merge state', async () => {
+      mockConfigFound(gatedAutoApproveConfig);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/utils.ts', additions: 2, deletions: 1 }]);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/reviews')
+        .query(true)
+        .reply(200, []);
+
+      mockPRList([]);
+      mockCheckRuns('small123abc', [
+        { id: 1, name: 'ci', status: 'completed', conclusion: 'success' },
+      ]);
+      mockCommentOperations();
+
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.conclusion).toBe('success');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      nock('https://api.github.com')
+        .get('/app')
+        .reply(200, { slug: 'mergeguard' });
+
+      const approveCall = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/pulls/2/reviews', (body: any) => {
+          expect(body.event).toBe('APPROVE');
+          return true;
+        })
+        .reply(200, { id: 1 });
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2')
+        .times(2)
+        .reply(200, { mergeable: true, mergeable_state: 'clean' });
+
+      const mergeCall = nock('https://api.github.com')
+        .put('/repos/test-owner/test-repo/pulls/2/merge', (body: any) => {
+          expect(body.merge_method).toBe('squash');
+          return true;
+        })
+        .reply(200, { merged: true });
+
+      await probot.receive({
+        id: '14',
+        name: 'pull_request',
+        payload: pullRequestOpenedSmall as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+      expect(approveCall.isDone()).toBe(true);
+      expect(mergeCall.isDone()).toBe(true);
+    }, 10000);
   });
 });
