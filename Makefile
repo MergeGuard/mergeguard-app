@@ -22,6 +22,13 @@ YELLOW := \033[0;33m
 RED := \033[0;31m
 NC := \033[0m # No Color
 
+define require_docker_daemon
+	if ! docker info > /dev/null 2>&1; then \
+		echo "$(RED)ERROR: Docker daemon is not running. Start Docker and try again.$(NC)"; \
+		exit 1; \
+	fi
+endef
+
 help: ## Show this help message
 	@echo "$(GREEN)MergeGuard Development Tasks$(NC)"
 	@echo ""
@@ -30,6 +37,7 @@ help: ## Show this help message
 
 start: ## Start postgres (if needed) and run the application
 	@echo "$(GREEN)Starting MergeGuard...$(NC)"
+	@$(require_docker_daemon)
 	@if ! docker ps | grep -q $(POSTGRES_CONTAINER); then \
 		echo "$(YELLOW)PostgreSQL not running, starting docker-compose...$(NC)"; \
 		docker-compose up -d; \
@@ -71,6 +79,7 @@ clean: ## Remove postgres data volume (destructive!)
 
 seed: ## Initialize database with schemas and seed data
 	@echo "$(GREEN)Seeding database...$(NC)"
+	@$(require_docker_daemon)
 	@if ! docker ps | grep -q $(POSTGRES_CONTAINER); then \
 		echo "$(YELLOW)PostgreSQL not running, starting docker-compose...$(NC)"; \
 		docker-compose up -d; \
@@ -90,6 +99,7 @@ seed: ## Initialize database with schemas and seed data
 db-reset: ## Reset database completely (clean + seed)
 	@$(MAKE) clean
 	@echo "$(YELLOW)Restarting PostgreSQL...$(NC)"
+	@$(require_docker_daemon)
 	@docker-compose up -d
 	@echo "$(YELLOW)Waiting for PostgreSQL to be healthy...$(NC)"
 	@timeout 30 sh -c 'until docker exec $(POSTGRES_CONTAINER) pg_isready -U $(DB_USER) > /dev/null 2>&1; do sleep 1; done' || \
@@ -165,7 +175,13 @@ smoke-tests: ## Run smoke tests against the PR branch
 	if ! pgrep -f "probot run" > /dev/null && ! pgrep -f "node.*index" > /dev/null; then \
 		echo "$(YELLOW)App not running, starting in background...$(NC)"; \
 		$(MAKE) start & \
+		START_PID=$$!; \
 		sleep 5; \
+		if ! kill -0 $$START_PID 2>/dev/null; then \
+			wait $$START_PID; \
+			echo "$(RED)ERROR: App failed to start$(NC)"; \
+			exit 1; \
+		fi; \
 		echo "$(GREEN)App started$(NC)"; \
 	else \
 		echo "$(GREEN)App is already running$(NC)"; \
