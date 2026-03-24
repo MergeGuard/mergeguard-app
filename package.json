@@ -28,7 +28,7 @@
     "js-yaml": "^4.1.1",
     "minimatch": "^10.2.4",
     "pg-promise": "^12.6.2",
-    "probot": "^14.2.4",
+    "probot": "^14.3.1",
     "typescript": "^5.5.4",
     "yaml": "^2.5.1"
   },
