@@ -1741,11 +1741,6 @@ diff@^4.0.1:
   resolved "https://registry.yarnpkg.com/diff/-/diff-4.0.2.tgz#60f3aecb89d5fae520c11aa19efc2bb982aade7d"
   integrity sha512-58lmxKSA4BNyLz+HHMUzlOEpg09FV+ev6ZMe3vJihgdxzgcwZ8VoEEPmALCZG9LmqfVoNMMKpttIYTVG6uDY7A==
 
-dotenv@^17.0.0:
-  version "17.2.3"
-  resolved "https://registry.yarnpkg.com/dotenv/-/dotenv-17.2.3.tgz#ad995d6997f639b11065f419a22fabf567cdb9a2"
-  integrity sha512-JVUnt+DUIzu87TABbhPmNfVdBDt18BLOWjMUFJMSi/Qqg7NTYtabbvSNJGOJ7afbRuv9D/lngizHtP7QyLQ+9w==
-
 dunder-proto@^1.0.1:
   version "1.0.1"
   resolved "https://registry.yarnpkg.com/dunder-proto/-/dunder-proto-1.0.1.tgz#d7ae667e1dc83482f8b70fd0f6eefc50da30f58a"
@@ -3517,10 +3512,10 @@ pretty-format@30.3.0:
     ansi-styles "^5.2.0"
     react-is "^18.3.1"
 
-probot@^14.2.4:
-  version "14.2.4"
-  resolved "https://registry.yarnpkg.com/probot/-/probot-14.2.4.tgz#3f0b718e8000c6a1d8b402f9dfc7d97ea58d5bca"
-  integrity sha512-m8wPRj/24Mt8k/q0FL38IICyGpKPAkS5nMcgpJNlIcX6UbczFDYR3luqBzfuaM/u+4hmHacE+7Hdw9Vf8czxtg==
+probot@^14.3.1:
+  version "14.3.1"
+  resolved "https://registry.yarnpkg.com/probot/-/probot-14.3.1.tgz#46e59d1291364da80b1a0767830d4277595783f4"
+  integrity sha512-OSMsfDkr9LNpdJ+yRC98/B4TaZC6EJBgS3OcG8bBQDoo5jKbXLoh97x7mQdkPAJJHR2bEEcsUsTcumHgpT787g==
   dependencies:
     "@octokit/core" "^7.0.3"
     "@octokit/plugin-enterprise-compatibility" "^6.0.1"
@@ -3536,7 +3531,6 @@ probot@^14.2.4:
     "@probot/pino" "^5.0.1"
     bottleneck "^2.19.5"
     deepmerge "^4.3.1"
-    dotenv "^17.0.0"
     import-meta-resolve "^4.1.0"
     npx-import-light "^1.0.0"
     octokit-auth-probot "^4.0.1"
