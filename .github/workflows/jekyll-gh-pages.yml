@@ -39,7 +39,7 @@ jobs:
           working-directory: ./docs/public
       
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       
       - name: Build with Jekyll
         run: bundle exec jekyll build
