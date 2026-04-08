@@ -12,6 +12,7 @@ default_events:
   - pull_request_review
   - check_suite
   - status
+  - merge_group
 
 # Permissions required by the app
 default_permissions:
@@ -25,5 +26,7 @@ default_permissions:
   statuses: read
   # Read repository metadata
   metadata: read
+  # Read merge queue events and state
+  merge_queues: read
   # Read organization members and team memberships for team-based approval rules
   members: read

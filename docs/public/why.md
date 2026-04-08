@@ -49,6 +49,8 @@ MergeGuard adds a **policy-driven decision layer** on top of GitHub's native wor
 
 All configured in a single `.github/mergeguard.yml` file in your repository.
 
+Merge queues fit at the end of that workflow: MergeGuard evaluates the pull request policy first, then lets GitHub's queue own the final merge step while still publishing a compatible required check for the queue commit.
+
 ---
 
 ## Why Not Just Use GitHub Native?
@@ -72,6 +74,7 @@ All configured in a single `.github/mergeguard.yml` file in your repository.
 4. **Evaluates rules**: matches conditions, calculates requirements
 5. **Creates GitHub Check Run**: shows what's needed, blocks merge if unmet
 6. **Executes actions**: auto-approve, auto-merge (when configured)
+7. **Supports merge queue finalization**: on queue-enabled branches, MergeGuard publishes a queue-compatible check for the synthetic `merge_group` commit
 
 Everything is **deterministic** and **auditable** via GitHub's native Check Runs.
 

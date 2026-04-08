@@ -1,6 +1,7 @@
 import { Probot, Context } from 'probot';
 import { handlePullRequest } from './handlers/pull-request';
 import { handlePullRequestClosed } from './handlers/pr-closed';
+import { handleMergeGroup } from './handlers/merge-group';
 import { createDatabaseClient, DatabaseClient } from './db-client';
 import { WebhookValidationService } from '../domain/webhook-validation.service';
 import { AnalyticsService } from '../domain/analytics.service';
@@ -202,6 +203,16 @@ export async function initializeGitHubApp(
       webhookDeliveryRepository,
       handlePullRequestClosed,
       'pull_request.closed'
+    )
+  );
+
+  app.on(
+    'merge_group.checks_requested',
+    withOrgValidation(
+      validationService,
+      webhookDeliveryRepository,
+      handleMergeGroup,
+      'merge_group.checks_requested'
     )
   );
 

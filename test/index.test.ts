@@ -12,6 +12,7 @@ import pullRequestOpenedInfra from './fixtures/pull_request.opened.infra-change.
 import pullRequestOpenedDependabot from './fixtures/pull_request.opened.dependabot.json';
 import pullRequestEditedBody from './fixtures/pull_request.edited.body.json';
 import pullRequestEditedTitle from './fixtures/pull_request.edited.title.json';
+import mergeGroupChecksRequested from './fixtures/merge_group.checks_requested.json';
 
 // Create a silent logger to prevent open handles from pino streams
 const silentLogger = pino({ level: 'silent' });
@@ -68,6 +69,12 @@ describe('MergeGuard App', () => {
     nock('https://api.github.com')
       .get('/repos/test-owner/.github/contents/.github%2Fmergeguard.yml')
       .reply(404, { message: 'Not Found' });
+  }
+
+  function mockBranchRules(branch: string, rules: any[] = []) {
+    nock('https://api.github.com')
+      .get(`/repos/test-owner/test-repo/rules/branches/${encodeURIComponent(branch)}`)
+      .reply(200, rules);
   }
 
   // Helper to mock check runs list (for checking status)
@@ -1542,5 +1549,121 @@ rules:
       expect(approveCall.isDone()).toBe(true);
       expect(mergeCall.isDone()).toBe(true);
     }, 10000);
+  });
+
+  describe('Merge queue compatibility', () => {
+    it('creates a MergeGuard check for merge_group.checks_requested', async () => {
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.name).toBe('MergeGuard');
+          expect(body.head_sha).toBe('mergegroup123');
+          expect(body.conclusion).toBe('success');
+          expect(body.output.title).toBe('MergeGuard: merge queue compatible');
+          expect(body.output.summary).toContain('synthetic merge_group commit');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: 'mq-1',
+        name: 'merge_group',
+        payload: mergeGroupChecksRequested as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
+
+    it('does not block on approvals or execute auto actions on merge-queue branches', async () => {
+      const config = `
+rules:
+  - name: "Queue-safe automation"
+    require:
+      approvals: 2
+    action:
+      autoApprove: true
+      autoMerge:
+        requireChecks: true
+        mergeMethod: "squash"
+`;
+      mockConfigFound(config);
+      mockBranchRules('main', [{ type: 'merge_queue' }]);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/utils.ts', additions: 2, deletions: 1 }]);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/reviews')
+        .query(true)
+        .reply(200, []);
+
+      mockPRList([]);
+      mockCheckRuns('small123abc', [
+        { id: 1, name: 'ci', status: 'completed', conclusion: 'success' },
+      ]);
+      mockCommentOperations();
+
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.conclusion).toBe('success');
+          expect(body.output.title).toBe('MergeGuard: merge queue compatible');
+          expect(body.output.summary).toContain('review requirements are informational');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: 'mq-2',
+        name: 'pull_request',
+        payload: pullRequestOpenedSmall as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
+
+    it('still blocks on missing required checks for merge-queue branches', async () => {
+      const config = `
+rules:
+  - name: "Queue checks"
+    require:
+      approvals: 2
+      checks:
+        - "ci"
+`;
+      mockConfigFound(config);
+      mockBranchRules('main', [{ type: 'merge_queue' }]);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/files')
+        .query(true)
+        .reply(200, [{ filename: 'src/utils.ts', additions: 2, deletions: 1 }]);
+
+      nock('https://api.github.com')
+        .get('/repos/test-owner/test-repo/pulls/2/reviews')
+        .query(true)
+        .reply(200, []);
+
+      mockPRList([]);
+      mockCheckRuns('small123abc');
+      mockCommentOperations();
+
+      const checkCreate = nock('https://api.github.com')
+        .post('/repos/test-owner/test-repo/check-runs', (body: any) => {
+          expect(body.conclusion).toBe('action_required');
+          expect(body.output.title).toBe('MergeGuard: required checks pending for queue');
+          expect(body.output.summary).toContain('Missing required checks: ci.');
+          return true;
+        })
+        .reply(201, { id: 1 });
+
+      await probot.receive({
+        id: 'mq-3',
+        name: 'pull_request',
+        payload: pullRequestOpenedSmall as any,
+      });
+
+      expect(checkCreate.isDone()).toBe(true);
+    });
   });
 });

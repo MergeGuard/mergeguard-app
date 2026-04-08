@@ -22,6 +22,8 @@ export interface PullRequestIdentifier {
   action: string;
 }
 
+export type EvaluationMode = 'standard' | 'merge_queue';
+
 export interface ApprovalResult {
   success: boolean;
   alreadyApproved: boolean;
