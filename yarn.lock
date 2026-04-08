@@ -3507,10 +3507,10 @@ pretty-format@30.3.0:
     ansi-styles "^5.2.0"
     react-is "^18.3.1"
 
-probot@^14.3.1:
-  version "14.3.1"
-  resolved "https://registry.yarnpkg.com/probot/-/probot-14.3.1.tgz#46e59d1291364da80b1a0767830d4277595783f4"
-  integrity sha512-OSMsfDkr9LNpdJ+yRC98/B4TaZC6EJBgS3OcG8bBQDoo5jKbXLoh97x7mQdkPAJJHR2bEEcsUsTcumHgpT787g==
+probot@^14.3.2:
+  version "14.3.2"
+  resolved "https://registry.yarnpkg.com/probot/-/probot-14.3.2.tgz#3bed541328593e545f613e040c4ba68445db40e3"
+  integrity sha512-Bprr2KwlVF4Jpb6bnIcfadA4Dtns8nDJxSEEPNy3FhRrtHUYxZGiczReG5Vo6M7t4iS8Kcvek7CDUTTXgkaSBw==
   dependencies:
     "@octokit/core" "^7.0.3"
     "@octokit/plugin-enterprise-compatibility" "^6.0.1"
