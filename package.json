@@ -22,7 +22,7 @@
   "dependencies": {
     "@types/js-yaml": "^4.0.9",
     "@slack/bolt": "^4.7.0",
-    "@slack/web-api": "^7.15.0",
+    "@slack/web-api": "^7.15.1",
     "ajv": "^8.18.0",
     "ajv-formats": "^3.0.1",
     "js-yaml": "^4.1.1",
