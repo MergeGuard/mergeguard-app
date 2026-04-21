@@ -22,7 +22,7 @@
   "dependencies": {
     "@types/js-yaml": "^4.0.9",
     "@slack/bolt": "^4.7.0",
-    "@slack/web-api": "^7.15.0",
+    "@slack/web-api": "^7.15.1",
     "ajv": "^8.18.0",
     "ajv-formats": "^3.0.1",
     "js-yaml": "^4.1.1",
@@ -36,10 +36,10 @@
     "@types/jest": "^30.0.0",
     "@types/js-yaml": "^4.0.9",
     "@types/nock": "^11.1.0",
-    "@types/node": "^25.5.2",
+    "@types/node": "^25.6.0",
     "@types/pg": "^8.20.0",
     "jest": "^30.3.0",
-    "nock": "^14.0.12",
+    "nock": "^14.0.13",
     "smee-client": "^5.0.0",
     "ts-jest": "^29.4.9",
     "ts-node-dev": "^2.0.0"
