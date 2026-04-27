@@ -222,6 +222,8 @@ Combine dependencies with auto-merge for fully automated stacks:
 4. As each PR's requirements + dependency are met → auto-merge
 5. Entire stack merges in order automatically
 
+> Merge queue note: if the target branch uses GitHub merge queue, the dependency behavior is the same, but the queue performs the final merge step after the PR reaches the queue.
+
 ---
 
 ## Configuration
@@ -241,6 +243,8 @@ rules:
 **Behavior:**
 - If PR has dependency → blocked until parent merges
 - Once parent merges + requirements met → auto-merge proceeds
+
+On merge-queue branches, read that as "the PR becomes ready for the queue's final merge stage" rather than "MergeGuard performs a direct merge call."
 
 ---
 

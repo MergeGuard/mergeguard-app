@@ -56,6 +56,8 @@ Use the `checks` requirement to **conditionally enforce** which checks must pass
 
 **Key Insight:** MergeGuard's Check Run blocks merge, not the individual CI checks. So you control which CI checks matter per rule.
 
+If a repository uses GitHub merge queue, MergeGuard still evaluates these rules on the pull request. It also publishes a companion `MergeGuard` check on the queue's temporary `merge_group` commit so a required MergeGuard status remains compatible with the queue.
+
 ### GitHub's Two CI Status Systems
 
 GitHub has two APIs for CI status reporting, and MergeGuard supports **both**:
@@ -490,8 +492,9 @@ Watch for patterns:
 ### All Checks Required Despite Rules
 
 **Check:**
-1. Ensure checks aren't marked as required in branch protection settings (conflicts with MergeGuard)
-2. Verify MergeGuard Check Run is present and passing
+1. Ensure the individual conditional CI checks are not marked as required directly in branch protection settings (that conflicts with MergeGuard's conditional model)
+2. Verify the MergeGuard Check Run is present and passing
+3. If merge queue is enabled, requiring `MergeGuard` itself is fine because MergeGuard now publishes a companion check for `merge_group` commits
 
 ---
 

@@ -1,0 +1,26 @@
+{
+  "action": "checks_requested",
+  "merge_group": {
+    "head_sha": "mergegroup123",
+    "head_ref": "refs/heads/gh-readonly-queue/main/pr-2-mergegroup123",
+    "base_ref": "main"
+  },
+  "repository": {
+    "id": 1,
+    "name": "test-repo",
+    "full_name": "test-owner/test-repo",
+    "owner": {
+      "login": "test-owner",
+      "id": 1
+    },
+    "private": false
+  },
+  "sender": {
+    "login": "developer",
+    "id": 1,
+    "type": "User"
+  },
+  "installation": {
+    "id": 1
+  }
+}

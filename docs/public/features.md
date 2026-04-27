@@ -9,6 +9,8 @@ title: Features
 
 MergeGuard provides intelligent, policy-driven pull request automation through these key features:
 
+Merge queues are supported as the final merge stage: MergeGuard evaluates the pull request policy, then keeps required `MergeGuard` checks compatible with GitHub's queue flow.
+
 ---
 
 ## Core Features

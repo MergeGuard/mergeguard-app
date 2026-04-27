@@ -231,6 +231,63 @@ describe('evaluateRules', () => {
     });
   });
 
+  describe('merge queue mode', () => {
+    it('treats approval, user, and team requirements as informational only', () => {
+      const queueRule: Rule = {
+        name: 'Queue-gated review policy',
+        require: {
+          approvals: 2,
+          users: ['tech-lead'],
+          teams: ['platform-team'],
+        },
+      };
+
+      const context = createContext({
+        approvals: new Set(['reviewer1']),
+      });
+
+      const [result] = evaluateRules([queueRule], context, undefined, { mode: 'merge_queue' });
+
+      expect(result.matched).toBe(true);
+      expect(result.unmetReasons).toHaveLength(0);
+      expect(result.requirementStatuses).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ type: 'approvals', blocking: false }),
+          expect.objectContaining({ type: 'users', blocking: false }),
+          expect.objectContaining({ type: 'teams', blocking: false }),
+        ]),
+      );
+    });
+
+    it('still blocks on required checks in merge queue mode', () => {
+      const queueRule: Rule = {
+        name: 'Queue check gate',
+        require: {
+          approvals: 2,
+          checks: ['ci'],
+        },
+      };
+
+      const context = createContext({
+        approvals: new Set(),
+      });
+
+      const checkStatus = {
+        checks: [],
+      };
+
+      const [result] = evaluateRules([queueRule], context, checkStatus, { mode: 'merge_queue' });
+
+      expect(result.unmetReasons).toContain('Missing required checks: ci.');
+      expect(result.requirementStatuses).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ type: 'approvals', blocking: false }),
+          expect.objectContaining({ type: 'checks', blocking: true }),
+        ]),
+      );
+    });
+  });
+
   describe('Dependabot patch updates rule', () => {
     const dependabotRule: Rule = {
       name: 'Dependabot patch updates',

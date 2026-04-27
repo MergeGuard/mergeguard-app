@@ -1,7 +1,7 @@
 import { minimatch } from 'minimatch';
 import { Rule, RuleConditions, RuleRequirements } from '../config';
 import { PullRequestContext } from './context';
-import { CheckStatus } from '../shared/types';
+import { CheckStatus, EvaluationMode } from '../shared/types';
 
 // Re-export for backwards compatibility with tests
 export type PullRequestEvaluationContext = PullRequestContext;
@@ -11,8 +11,17 @@ export interface RuleEvaluation {
   matched: boolean;
   matchReasons: string[];
   unmetReasons: string[];
+  requirementStatuses: RequirementStatus[];
   approvalsRequired: number;
   approvalsReceived: number;
+}
+
+export type RequirementStatusType = 'approvals' | 'users' | 'teams' | 'checks';
+
+export interface RequirementStatus {
+  type: RequirementStatusType;
+  message: string;
+  blocking: boolean;
 }
 
 export interface CheckStatusSummary {
@@ -24,24 +33,29 @@ export interface CheckStatusSummary {
   }>;
 }
 
+export interface RuleEvaluationOptions {
+  mode?: EvaluationMode;
+}
+
 export function evaluateRules(
   rules: Rule[],
   pr: PullRequestContext,
   checkStatus?: CheckStatusSummary,
+  options: RuleEvaluationOptions = {},
 ): RuleEvaluation[] {
   // Separate conditional rules from default rule (rule without 'if')
   const conditionalRules = rules.filter(rule => rule.if !== undefined);
   const defaultRule = rules.find(rule => rule.if === undefined);
   
   // Evaluate all conditional rules
-  const conditionalEvaluations = conditionalRules.map((rule) => evaluateRule(rule, pr, checkStatus));
+  const conditionalEvaluations = conditionalRules.map((rule) => evaluateRule(rule, pr, checkStatus, options));
   
   // Check if any conditional rule matched
   const hasMatch = conditionalEvaluations.some(evaluation => evaluation.matched);
   
   // If no conditional rule matched and we have a default rule, evaluate it
   if (!hasMatch && defaultRule) {
-    const defaultEvaluation = evaluateRule(defaultRule, pr, checkStatus);
+    const defaultEvaluation = evaluateRule(defaultRule, pr, checkStatus, options);
     // Force default rule to match (since it has no conditions)
     return [...conditionalEvaluations, { ...defaultEvaluation, matched: true }];
   }
@@ -76,7 +90,12 @@ export function filterByPriority(evaluations: RuleEvaluation[]): RuleEvaluation[
   return [...priorityFilteredMatched, ...nonMatched];
 }
 
-function evaluateRule(rule: Rule, pr: PullRequestContext, checkStatus?: CheckStatusSummary): RuleEvaluation {
+function evaluateRule(
+  rule: Rule,
+  pr: PullRequestContext,
+  checkStatus?: CheckStatusSummary,
+  options: RuleEvaluationOptions = {},
+): RuleEvaluation {
   const matchReasons: string[] = [];
 
   if (!matchesConditions(rule.if, pr, matchReasons)) {
@@ -85,12 +104,21 @@ function evaluateRule(rule: Rule, pr: PullRequestContext, checkStatus?: CheckSta
       matched: false,
       matchReasons,
       unmetReasons: [],
+      requirementStatuses: [],
       approvalsRequired: 0,
       approvalsReceived: pr.approvals.size,
     };
   }
 
-  const unmetReasons = buildUnmetReasons(rule.require, pr, checkStatus);
+  const requirementStatuses = buildRequirementStatuses(
+    rule.require,
+    pr,
+    checkStatus,
+    options.mode ?? 'standard',
+  );
+  const unmetReasons = requirementStatuses
+    .filter((status) => status.blocking)
+    .map((status) => status.message);
   const approvalsRequired = rule.require?.approvals ?? 0;
 
   return {
@@ -98,6 +126,7 @@ function evaluateRule(rule: Rule, pr: PullRequestContext, checkStatus?: CheckSta
     matched: true,
     matchReasons,
     unmetReasons,
+    requirementStatuses,
     approvalsRequired,
     approvalsReceived: pr.approvals.size,
   };
@@ -195,23 +224,37 @@ function matchPaths(
   return { includeMatched, excludeMatched };
 }
 
-function buildUnmetReasons(requirements: RuleRequirements | undefined, pr: PullRequestContext, checkStatus?: CheckStatusSummary): string[] {
+function buildRequirementStatuses(
+  requirements: RuleRequirements | undefined,
+  pr: PullRequestContext,
+  checkStatus: CheckStatusSummary | undefined,
+  mode: EvaluationMode,
+): RequirementStatus[] {
   if (!requirements) return [];
 
-  const unmet: string[] = [];
+  const requirementStatuses: RequirementStatus[] = [];
   const approvalsRequired = requirements.approvals ?? 0;
   const approvalsReceived = pr.approvals.size;
+  const reviewRequirementsBlocking = mode === 'standard';
 
   if (approvalsRequired > approvalsReceived) {
     const missingCount = approvalsRequired - approvalsReceived;
-    unmet.push(`Missing ${missingCount} approval(s): ${approvalsReceived}/${approvalsRequired} collected.`);
+    requirementStatuses.push({
+      type: 'approvals',
+      message: `Missing ${missingCount} approval(s): ${approvalsReceived}/${approvalsRequired} collected.`,
+      blocking: reviewRequirementsBlocking,
+    });
   }
 
   if (requirements.users?.length) {
     const approvedUsers = requirements.users.filter((user) => pr.approvals.has(user));
     const missingUsers = requirements.users.filter((user) => !approvedUsers.includes(user));
     if (missingUsers.length) {
-      unmet.push(`Awaiting approvals from specific users: ${missingUsers.join(', ')}.`);
+      requirementStatuses.push({
+        type: 'users',
+        message: `Awaiting approvals from specific users: ${missingUsers.join(', ')}.`,
+        blocking: reviewRequirementsBlocking,
+      });
     }
   }
 
@@ -224,7 +267,11 @@ function buildUnmetReasons(requirements: RuleRequirements | undefined, pr: PullR
       }
     }
     if (missingTeams.length > 0) {
-      unmet.push(`Awaiting approvals from teams: ${missingTeams.join(', ')}.`);
+      requirementStatuses.push({
+        type: 'teams',
+        message: `Awaiting approvals from teams: ${missingTeams.join(', ')}.`,
+        blocking: reviewRequirementsBlocking,
+      });
     }
   }
 
@@ -256,15 +303,27 @@ function buildUnmetReasons(requirements: RuleRequirements | undefined, pr: PullR
     }
     
     if (missingChecks.length > 0) {
-      unmet.push(`Missing required checks: ${missingChecks.join(', ')}.`);
+      requirementStatuses.push({
+        type: 'checks',
+        message: `Missing required checks: ${missingChecks.join(', ')}.`,
+        blocking: true,
+      });
     }
     if (pendingChecks.length > 0) {
-      unmet.push(`Pending required checks: ${pendingChecks.join(', ')}.`);
+      requirementStatuses.push({
+        type: 'checks',
+        message: `Pending required checks: ${pendingChecks.join(', ')}.`,
+        blocking: true,
+      });
     }
     if (failedChecks.length > 0) {
-      unmet.push(`Failed required checks: ${failedChecks.join(', ')}.`);
+      requirementStatuses.push({
+        type: 'checks',
+        message: `Failed required checks: ${failedChecks.join(', ')}.`,
+        blocking: true,
+      });
     }
   }
 
-  return unmet;
+  return requirementStatuses;
 }

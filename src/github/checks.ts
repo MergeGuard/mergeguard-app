@@ -8,7 +8,7 @@ export const CHECK_NAME = 'MergeGuard';
  * Creates a GitHub Check Run with the specified conclusion and summary.
  */
 export async function createCheckRun(
-  context: Context<'pull_request'>,
+  context: Context<any>,
   headSha: string,
   conclusion: CheckConclusion,
   title: string,

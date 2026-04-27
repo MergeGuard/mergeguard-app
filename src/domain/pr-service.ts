@@ -1,5 +1,5 @@
 import { GitHubClient } from '../github/client';
-import { ApprovalResult, MergeResult, PullRequestIdentifier } from '../shared/types';
+import { ApprovalResult, EvaluationMode, MergeResult, PullRequestIdentifier } from '../shared/types';
 import { Logger } from '../logger';
 
 // Re-export Logger for backward compatibility
@@ -232,11 +232,18 @@ export class PullRequestService {
     evaluations: any[],
     prContext: any,
     checkStatus: { passing: number; total: number; checks: any[]; mergeState?: { mergeable: boolean | null; mergeableState: string | null; blockedByProtection: boolean } },
+    evaluationMode: EvaluationMode,
     prIdentifier: PullRequestIdentifier,
     stackedPRDependency?: any,
   ): Promise<boolean> {
     try {
-      const comment = this.buildMergeReadinessComment(evaluations, prContext, checkStatus, stackedPRDependency);
+      const comment = this.buildMergeReadinessComment(
+        evaluations,
+        prContext,
+        checkStatus,
+        evaluationMode,
+        stackedPRDependency,
+      );
       const existingCommentId = await this.githubClient.findMergeGuardComment(owner, repo, pull_number);
 
       let success: boolean;
@@ -268,19 +275,29 @@ export class PullRequestService {
     evaluations: any[],
     prContext: any,
     checkStatus: { passing: number; total: number; checks: any[]; mergeState?: { mergeable: boolean | null; mergeableState: string | null; blockedByProtection: boolean } },
+    evaluationMode: EvaluationMode,
     stackedPRDependency?: any,
   ): string {
     const matchedRules = evaluations.filter((e) => e.matched);
     const allRequirementsMet = matchedRules.every((e) => e.unmetReasons.length === 0);
     const hasUnmergedDependency = stackedPRDependency && !stackedPRDependency.merged;
-    const isBlockedByBranchProtection = checkStatus.mergeState?.blockedByProtection ?? false;
+    const isBlockedByBranchProtection =
+      evaluationMode === 'standard' ? (checkStatus.mergeState?.blockedByProtection ?? false) : false;
     
     // Check if any matched rule requires status checks to pass
     const requiresChecks = matchedRules.some((e) => e.rule.action?.autoMerge?.requireChecks === true);
     const checksArePassing = checkStatus.passing === checkStatus.total;
+    const hasAutoActions = matchedRules.some((e) => e.rule.action?.autoApprove || e.rule.action?.autoMerge);
 
     let comment = '<!-- This is an auto-generated comment by mergeguard -->\n';
     comment += '## PR Merge Readiness\n\n';
+
+    if (evaluationMode === 'merge_queue') {
+      comment += '> ℹ️ **Merge queue mode** is enabled for this base branch. Review requirements are informational here, required checks still gate queue compatibility, and MergeGuard will publish a companion check on `merge_group` commits.\n\n';
+      if (hasAutoActions) {
+        comment += '> ℹ️ Auto-approve and auto-merge actions are intentionally suppressed because the merge queue controls merging for this branch.\n\n';
+      }
+    }
 
     // Stacked PR dependency warning
     if (stackedPRDependency) {
@@ -303,15 +320,19 @@ export class PullRequestService {
     // Overall status - also consider branch protection blocking
     const readyToMerge = allRequirementsMet && !hasUnmergedDependency && !isBlockedByBranchProtection && (!requiresChecks || checksArePassing);
     if (readyToMerge) {
-      comment += '> ✅ **All requirements satisfied** - Ready to merge!\n\n';
+      comment += evaluationMode === 'merge_queue'
+        ? '> ✅ **Queue-compatible** - All blocking requirements are satisfied for merge queue.\n\n'
+        : '> ✅ **All requirements satisfied** - Ready to merge!\n\n';
     } else {
-      comment += '> ⏳ **Waiting for requirements** - Not ready to merge yet.\n\n';
+      comment += evaluationMode === 'merge_queue'
+        ? '> ⏳ **Waiting for queue blockers** - Required checks or dependencies are still pending.\n\n'
+        : '> ⏳ **Waiting for requirements** - Not ready to merge yet.\n\n';
     }
 
     // Matched rules with detailed status
     comment += '### Matched Rules\n\n';
     for (const evaluation of matchedRules) {
-      comment += this.buildRuleSection(evaluation, prContext);
+      comment += this.buildRuleSection(evaluation, prContext, evaluationMode);
     }
 
     // Status checks summary
@@ -348,8 +369,13 @@ export class PullRequestService {
   /**
    * Build the status section for a single rule.
    */
-  private buildRuleSection(evaluation: any, prContext: any): string {
-    const { rule, unmetReasons, approvalsRequired, approvalsReceived } = evaluation;
+  private buildRuleSection(
+    evaluation: any,
+    prContext: any,
+    evaluationMode: EvaluationMode,
+  ): string {
+    const { rule, unmetReasons, approvalsRequired, approvalsReceived, requirementStatuses } = evaluation;
+    const informationalStatuses = (requirementStatuses || []).filter((status: any) => !status.blocking);
     const allSatisfied = unmetReasons.length === 0;
     const icon = allSatisfied ? '✅' : '⏳';
 
@@ -362,12 +388,17 @@ export class PullRequestService {
     // Approval count
     if (approvalsRequired > 0) {
       const approvalIcon = approvalsReceived >= approvalsRequired ? '✅' : '⏳';
-      section += `- ${approvalIcon} **Approvals:** ${approvalsReceived}/${approvalsRequired}\n`;
+      const approvalLabel = evaluationMode === 'merge_queue'
+        ? `**Approvals (informational):** ${approvalsReceived}/${approvalsRequired}`
+        : `**Approvals:** ${approvalsReceived}/${approvalsRequired}`;
+      section += `- ${approvalIcon} ${approvalLabel}\n`;
     }
 
     // Reviewer list with status
     if (rule.require?.users?.length > 0) {
-      section += `- **Required Reviewers:**\n`;
+      section += evaluationMode === 'merge_queue'
+        ? `- **Required Reviewers (informational):**\n`
+        : `- **Required Reviewers:**\n`;
       for (const user of rule.require.users) {
         const hasApproved = prContext.approvals.has(user);
         const checkMark = hasApproved ? '✅' : '⬜';
@@ -377,7 +408,9 @@ export class PullRequestService {
 
     // Team requirements (if any)
     if (rule.require?.teams?.length > 0) {
-      section += `- **Required Teams:**\n`;
+      section += evaluationMode === 'merge_queue'
+        ? `- **Required Teams (informational):**\n`
+        : `- **Required Teams:**\n`;
       for (const team of rule.require.teams) {
         const teamApprovers = prContext.teamApprovals?.get(team);
         const hasApproval = teamApprovers && teamApprovers.size > 0;
@@ -395,7 +428,16 @@ export class PullRequestService {
         section += `  - ${reason}\n`;
       }
     } else {
-      section += `- **Status:** ✅ All requirements satisfied\n`;
+      section += evaluationMode === 'merge_queue'
+        ? `- **Status:** ✅ All blocking requirements satisfied for merge queue\n`
+        : `- **Status:** ✅ All requirements satisfied\n`;
+    }
+
+    if (informationalStatuses.length > 0) {
+      section += `- **Informational review policy:**\n`;
+      for (const status of informationalStatuses) {
+        section += `  - ${status.message}\n`;
+      }
     }
 
     section += '\n';
