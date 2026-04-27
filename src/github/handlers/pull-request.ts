@@ -7,6 +7,7 @@ import { GitHubClient } from '../client';
 import { PullRequestService } from '../../domain/pr-service';
 import { WebhookValidationService } from '../../domain/webhook-validation.service';
 import { AnalyticsService } from '../../domain/analytics.service';
+import { EvaluationMode } from '../../shared/types';
 
 /**
  * Handles pull request events and enforces review rules.
@@ -126,6 +127,7 @@ export async function handlePullRequest(
   const prService = new PullRequestService(githubClient, context.log);
   const owner = context.payload.repository.owner.login;
   const repo = context.payload.repository.name;
+  const evaluationMode = await resolveEvaluationMode(githubClient, owner, repo, pr.base.ref);
 
   let config;
   try {
@@ -177,7 +179,9 @@ export async function handlePullRequest(
   // Pass the PR object to extract merge state without an extra API call
   const checkStatus = await getCheckStatus(context, pr);
 
-  const allEvaluations = evaluateRules(config.rules, prContext, checkStatus);
+  const allEvaluations = evaluateRules(config.rules, prContext, checkStatus, {
+    mode: evaluationMode,
+  });
   const evaluations = filterByPriority(allEvaluations);
   const matchedRules = evaluations.filter((e) => e.matched);
   const unmetRules = matchedRules.filter((e) => e.unmetReasons.length > 0);
@@ -191,7 +195,8 @@ export async function handlePullRequest(
   const hasUnmergedDependency = prContext.stackedPRDependency && !prContext.stackedPRDependency.merged;
   
   // Check if GitHub's branch protection is blocking the merge (e.g., pending/missing required checks)
-  const isBlockedByBranchProtection = checkStatus.mergeState?.blockedByProtection ?? false;
+  const isBlockedByBranchProtection =
+    evaluationMode === 'standard' ? (checkStatus.mergeState?.blockedByProtection ?? false) : false;
 
   const conclusion: CheckConclusion = (unmetRules.length > 0 || hasUnmergedDependency || isBlockedByBranchProtection) ? 'action_required' : 'success';
 
@@ -216,9 +221,13 @@ export async function handlePullRequest(
   // Create specific title based on blocking reason
   let title: string;
   if (conclusion === 'success') {
-    title = 'MergeGuard: requirements satisfied';
+    title = evaluationMode === 'merge_queue'
+      ? 'MergeGuard: merge queue compatible'
+      : 'MergeGuard: requirements satisfied';
   } else if (hasUnmergedDependency) {
     title = `MergeGuard: waiting for #${prContext.stackedPRDependency!.number} to merge`;
+  } else if (evaluationMode === 'merge_queue') {
+    title = 'MergeGuard: required checks pending for queue';
   } else if (isBlockedByBranchProtection && unmetRules.length === 0) {
     // Branch protection is the only blocker (MergeGuard rules are satisfied)
     title = 'MergeGuard: blocked by branch protection';
@@ -241,7 +250,7 @@ export async function handlePullRequest(
       title = 'MergeGuard: approvals pending';
     }
   }
-  const summaryLines = buildSummaryLines(evaluations, prContext);
+  const summaryLines = buildSummaryLines(evaluations, prContext, evaluationMode);
 
   await createCheckRun(context, pr.head.sha, conclusion, title, summaryLines);
 
@@ -255,6 +264,7 @@ export async function handlePullRequest(
     evaluations,
     prContext,
     checkStatus,
+    evaluationMode,
     prIdentifier,
     prContext.stackedPRDependency,
   );
@@ -268,6 +278,7 @@ export async function handlePullRequest(
       prService,
       checkStatus,
       prContext,
+      evaluationMode,
       actionsBlockedByChecks,
     );
   }
@@ -279,6 +290,7 @@ export async function handlePullRequest(
       matchedRules: matchedRules.map((r) => r.rule.name),
       unmetRules: unmetRules.map((r) => r.rule.name),
       approvalsCollected: prContext.approvals.size,
+      evaluationMode,
     },
     'MergeGuard evaluation complete - check run created',
   );
@@ -294,12 +306,38 @@ async function executeActions(
   prService: PullRequestService,
   checkStatus: { passing: number; total: number; checks: any[] },
   prContext: PullRequestContext,
+  evaluationMode: EvaluationMode,
   actionsBlockedByChecks: boolean,
 ): Promise<void> {
   const owner = context.payload.repository.owner.login;
   const repo = context.payload.repository.name;
   const pull_number = context.payload.pull_request.number;
   const headSha = context.payload.pull_request.head.sha;
+
+  if (evaluationMode === 'merge_queue') {
+    const autoApproveRuleNames = matchedRules
+      .filter((e) => e.rule.action?.autoApprove === true)
+      .map((e) => e.rule.name);
+    const autoMergeRuleNames = matchedRules
+      .filter((e) => e.rule.action?.autoMerge)
+      .map((e) => e.rule.name);
+
+    if (autoApproveRuleNames.length > 0) {
+      context.log.info(
+        { ...prIdentifier, ruleNames: autoApproveRuleNames },
+        'Auto-approve skipped because merge queue owns merge readiness',
+      );
+    }
+
+    if (autoMergeRuleNames.length > 0) {
+      context.log.info(
+        { ...prIdentifier, ruleNames: autoMergeRuleNames },
+        'Auto-merge skipped because merge queue owns merging',
+      );
+    }
+
+    return;
+  }
 
   // Auto-approve if configured (explicit === true check to avoid truthy issues)
   const autoApproveRules = matchedRules.filter((e) => e.rule.action?.autoApprove === true);
@@ -415,6 +453,7 @@ function logRuleEvaluations(
         matched: e.matched,
         matchReasons: e.matchReasons,
         unmetReasons: e.unmetReasons,
+        requirementStatuses: e.requirementStatuses,
         approvalsRequired: e.approvalsRequired,
         approvalsReceived: e.approvalsReceived,
       })),
@@ -423,13 +462,27 @@ function logRuleEvaluations(
   );
 }
 
-function buildSummaryLines(evaluations: RuleEvaluation[], prContext: PullRequestContext): string[] {
+function buildSummaryLines(
+  evaluations: RuleEvaluation[],
+  prContext: PullRequestContext,
+  evaluationMode: EvaluationMode,
+): string[] {
   const summaryLines: string[] = [];
   summaryLines.push(`Evaluated ${evaluations.length} rule(s). ${evaluations.filter((e) => e.matched).length} matched.`);
   summaryLines.push(`Approvals recorded: ${prContext.approvals.size}.`);
+  if (evaluationMode === 'merge_queue') {
+    summaryLines.push('Merge queue mode: review requirements are informational, and MergeGuard auto-approve/auto-merge actions are disabled on this branch.');
+  }
 
   for (const evaluation of evaluations) {
-    const { rule, matched, unmetReasons, approvalsRequired, approvalsReceived } = evaluation;
+    const {
+      rule,
+      matched,
+      unmetReasons,
+      approvalsRequired,
+      approvalsReceived,
+      requirementStatuses,
+    } = evaluation;
 
     if (!matched) continue;
 
@@ -441,22 +494,42 @@ function buildSummaryLines(evaluations: RuleEvaluation[], prContext: PullRequest
       continue;
     }
 
+    const informationalStatuses = requirementStatuses.filter((status) => !status.blocking);
+
     if (unmetReasons.length === 0) {
       summaryLines.push(
-        `${ruleHeading}: All requirements satisfied (${approvalsReceived}/${approvalsRequired || approvalsReceived} approvals).`,
+        evaluationMode === 'merge_queue'
+          ? `${ruleHeading}: All blocking requirements satisfied for merge queue (${approvalsReceived}/${approvalsRequired || approvalsReceived} approvals tracked).`
+          : `${ruleHeading}: All requirements satisfied (${approvalsReceived}/${approvalsRequired || approvalsReceived} approvals).`,
+      );
+      informationalStatuses.forEach((status) =>
+        summaryLines.push(`  • Informational: ${status.message}`),
       );
       continue;
     }
 
     summaryLines.push(`${ruleHeading}:`);
     unmetReasons.forEach((reason) => summaryLines.push(`  • ${reason}`));
+    informationalStatuses.forEach((status) =>
+      summaryLines.push(`  • Informational: ${status.message}`),
+    );
   }
 
-  if (summaryLines.length === 2 && evaluations.every((e) => !e.matched)) {
+  if (evaluations.every((e) => !e.matched)) {
     summaryLines.push('No configured rules matched this pull request.');
   }
 
   return summaryLines;
+}
+
+async function resolveEvaluationMode(
+  githubClient: GitHubClient,
+  owner: string,
+  repo: string,
+  baseBranch: string,
+): Promise<EvaluationMode> {
+  const mergeQueueEnabled = await githubClient.isMergeQueueEnabledForBranch(owner, repo, baseBranch);
+  return mergeQueueEnabled ? 'merge_queue' : 'standard';
 }
 
 /**

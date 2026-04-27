@@ -320,6 +320,32 @@ export class GitHubClient {
   }
 
   /**
+   * Determine whether the specified branch requires merge queue.
+   * Falls back to standard behavior if branch rules cannot be retrieved.
+   */
+  async isMergeQueueEnabledForBranch(
+    owner: string,
+    repo: string,
+    branch: string,
+  ): Promise<boolean> {
+    try {
+      const { data } = await this.octokit.rest.repos.getBranchRules({
+        owner,
+        repo,
+        branch,
+      });
+
+      return data.some((rule) => rule.type === 'merge_queue');
+    } catch (error) {
+      this.logger?.warn(
+        { owner, repo, branch, error },
+        'Failed to fetch branch rules, defaulting to standard evaluation mode',
+      );
+      return false;
+    }
+  }
+
+  /**
    * Get reviews for a pull request.
    */
   async getPullRequestReviews(owner: string, repo: string, pull_number: number): Promise<any[]> {

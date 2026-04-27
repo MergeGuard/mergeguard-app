@@ -95,16 +95,18 @@ export default function mergeGuardApp(app: Probot): void {
 #### `index.ts`
 - Initializes GitHub app event handlers
 - Registers webhook event listeners with Probot
+- Handles both pull request webhooks and merge queue `merge_group` webhooks
 
 #### `client.ts`
 - GitHub API wrapper (thin layer over Octokit)
-- Methods: approvePullRequest, mergePullRequest, getCheckRuns, searchUserByEmail, etc.
+- Methods: approvePullRequest, mergePullRequest, getCheckRuns, searchUserByEmail, branch rule lookup, etc.
 - Includes optional logger for debugging
 
 #### `rules.ts`
 - Rule evaluation engine
 - Evaluates rules against PR context
 - Determines which rules match and calculates unmet requirements
+- Supports evaluation modes so review requirements can be informational on merge-queue branches while checks remain blocking
 - Pure functions with no side effects
 
 #### `context.ts`
@@ -128,17 +130,25 @@ interface PullRequestContext {
 - Creates and updates GitHub Check Runs
 - Provides status and summary for MergeGuard checks
 - Helper for "no rules configured" neutral check
+- Also publishes a queue-compatible MergeGuard check for `merge_group` commits
 
 #### `handlers/pull-request.ts`
 - Main PR event orchestration
 - Coordinates between modules:
   1. Load configuration
   2. Build PR context
-  3. Evaluate rules
-  4. Create check run
-  5. Execute actions via domain services (if requirements satisfied)
+  3. Detect whether the base branch requires merge queue
+  4. Evaluate rules in `standard` or `merge_queue` mode
+  5. Create check run
+  6. Execute actions via domain services (if requirements satisfied)
 - Uses `PullRequestService` to execute auto-approve and auto-merge actions
+- On merge-queue branches, review requirements remain visible but non-blocking, and direct auto-approve/auto-merge actions are intentionally skipped
 - Handles logging at each step
+
+#### `handlers/merge-group.ts`
+- Handles `merge_group.checks_requested`
+- Creates a successful MergeGuard check on the synthetic queue SHA
+- Keeps repositories compatible when `MergeGuard` itself is configured as a required status check
 
 ### `slack/`
 **Purpose:** Slack App implementation
@@ -212,6 +222,8 @@ github/handlers/pull-request.ts
         │
         ├──► github/context.ts (build PR context)
         │
+        ├──► github/client.ts (detect merge queue branch rules)
+        │
         ├──► github/rules.ts (evaluate rules)
         │
         ├──► github/checks.ts (create check run)
@@ -224,6 +236,25 @@ github/handlers/pull-request.ts
                   │
                   └──► slack/client.ts (Slack API)
 ```
+
+### Merge Queue Flow
+```
+merge_group.checks_requested
+        │
+        ▼
+github/index.ts
+        │
+        ▼
+github/handlers/merge-group.ts
+        │
+        ▼
+github/checks.ts
+        │
+        ▼
+GitHub Check Run on merge_group SHA
+```
+
+**Note:** MergeGuard still evaluates policy on the pull request itself. The `merge_group` flow only exists to publish a compatible required check for the queue's synthetic commit.
 
 ### Slack Command Flow
 ```

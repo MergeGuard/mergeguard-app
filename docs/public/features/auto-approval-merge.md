@@ -21,6 +21,8 @@ Manual approval of low-risk PRs wastes reviewer time:
 
 MergeGuard's auto-approval and auto-merge features eliminate this toil while maintaining safety through configurable requirements.
 
+> Merge queue note: Merge queues sit at the very end of the merge workflow. MergeGuard still evaluates the pull request and can describe what would normally auto-approve or auto-merge, but on merge-queue branches the queue owns the final merge step and MergeGuard reports a compatible queue check instead of directly merging.
+
 ---
 
 ## Auto-Approval
@@ -40,6 +42,8 @@ action:
 2. MergeGuard immediately leaves an approval review
 3. Approval counts toward the required approval count
 4. Other requirements (teams, users, checks) still apply
+
+> On merge-queue branches, MergeGuard keeps review policy visible in the PR check and comment, but direct automation may be intentionally deferred because the queue controls the final merge stage.
 
 ### Example: Auto-Approve Small Changes
 
@@ -88,6 +92,8 @@ action:
 4. Once all requirements satisfied, PR is automatically merged
 5. Uses specified merge method (or repository default)
 
+> On branches that require GitHub merge queue, MergeGuard does not perform the final direct merge itself. Instead, it evaluates the PR normally, keeps the policy visible, and publishes a companion `MergeGuard` check on the queue's `merge_group` commit so the PR can continue through the queue.
+
 ### Example: Auto-Merge Dependabot Patches
 
 ```yaml
@@ -135,6 +141,8 @@ Auto-approve and auto-merge safe dependency updates:
 ```
 
 **Result:** Patch updates merge automatically within minutes (after checks pass).
+
+If the target branch uses merge queue, think of this as "automated up to the queue." MergeGuard still evaluates the PR and required checks, and GitHub's queue performs the actual merge at the final stage.
 
 ---
 
@@ -297,6 +305,8 @@ Depends on #123
 ```
 
 **Result:** Once parent #123 merges and requirements are met → child auto-merges.
+
+On merge-queue branches, the same dependency logic still applies, but the final merge is performed by the queue rather than by a direct MergeGuard merge call.
 
 ---
 
@@ -491,6 +501,7 @@ Track which PRs auto-merge in your metrics. If something seems wrong, tighten co
 3. Branch protection allows the merge method
 4. Repository has auto-merge enabled
 5. No merge conflicts exist
+6. If the branch uses merge queue, remember that GitHub's queue performs the final merge and MergeGuard only keeps the PR and `merge_group` checks compatible
 
 **Debug:**
 Look at MergeGuard Check Run details—it shows why merge is blocked.

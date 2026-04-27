@@ -11,6 +11,8 @@ MergeGuard is a GitHub pull request policy engine that evaluates pull request co
 
 MergeGuard adds a flexible policy layer on top of GitHub pull requests, enabling conditional approvals, context-aware required checks, and intelligent merge automation—all configured through a single YAML file in your repository.
 
+> Merge queue note: MergeGuard fits naturally before the final merge step. It evaluates the pull request as usual and, on merge-queue branches, also publishes a queue-compatible status check on the synthetic `merge_group` commit.
+
 ---
 
 ## Quick Links
@@ -65,6 +67,8 @@ MergeGuard provides clear visibility into merge readiness through GitHub Check R
 </p>
 
 The check updates in real-time as approvals are added, checks complete, or PR content changes—giving your team instant feedback on what's needed to merge.
+
+On branches that use GitHub merge queue, the pull request check still explains the policy and blockers, while MergeGuard also reports a companion check for the queue's temporary commit.
 
 ---
 

@@ -23,6 +23,7 @@ Get MergeGuard running in your repository in under 5 minutes.
 - `pull_requests: write` (for comments and reviews)
 - `checks: write` (for Check Runs)
 - `statuses: read` (for commit status checks like Terraform Cloud)
+- `merge_queues: read` (for merge queue compatibility on `merge_group` commits)
 - `members: read` (for team-based approval rules)
 
 ---
@@ -51,12 +52,14 @@ MergeGuard will automatically:
 
 **That's it!** You now have basic PR automation running.
 
+> Merge queue note: If your base branch uses GitHub merge queue, MergeGuard still evaluates the pull request normally. It also publishes a queue-compatible `MergeGuard` check on the temporary `merge_group` commit so the PR can continue through the final queue stage.
+
 ---
 
 ## Understanding the Flow
 
 ### 1. GitHub Triggers MergeGuard
-When a PR is opened, updated, or reviewed, GitHub sends a webhook event to MergeGuard.
+When a PR is opened, updated, or reviewed, GitHub sends a webhook event to MergeGuard. If the repository uses merge queue, GitHub also sends `merge_group` events for the queue's synthetic commit.
 
 ### 2. MergeGuard Builds Context
 Collects information about the PR:
@@ -154,10 +157,14 @@ MergeGuard creates/updates a Check Run showing:
 - Current approval status
 - Which checks must pass
 
+If the base branch uses merge queue, MergeGuard also creates a passing check on the queue's temporary `merge_group` SHA so a required MergeGuard check does not block the queue.
+
 ### 5. Actions Execute
 If configured:
 - `autoApprove`: MergeGuard leaves an approval
 - `autoMerge`: When requirements are met, PR is merged
+
+> Merge queue note: Merge queue is the last stage before merge. On merge-queue branches, MergeGuard still evaluates the PR and documents the policy, but the queue owns the final merge operation. Direct auto-merge is skipped in that mode.
 
 ---
 
@@ -300,6 +307,8 @@ rules:
 ✅ MergeGuard creates a Check Run showing requirements  
 ✅ If `autoApprove` is set, an approval is added  
 ✅ When requirements are met and `autoMerge` is set, PR merges  
+
+On merge-queue branches, MergeGuard still evaluates the PR and reports the status, but the queue performs the final merge step instead of MergeGuard directly merging the PR.
 
 ### No Rules Match
 ⚠️ MergeGuard creates a Check Run with status "No matching rules"  
