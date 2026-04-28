@@ -904,16 +904,16 @@
   dependencies:
     "@sinonjs/commons" "^3.0.1"
 
-"@slack/bolt@^4.7.0":
-  version "4.7.0"
-  resolved "https://registry.yarnpkg.com/@slack/bolt/-/bolt-4.7.0.tgz#81b066fa6c4545851bb308a7239381be8a2b8092"
-  integrity sha512-Xpf+gKegNvkHpft1z4YiuqZdciJ3tUp1bIRQxylW30Ovf+hzjb0M1zTHVtJsRw9jsjPxHTPoyanEXVvG6qVE1g==
+"@slack/bolt@^4.7.1":
+  version "4.7.1"
+  resolved "https://registry.yarnpkg.com/@slack/bolt/-/bolt-4.7.1.tgz#47a34dbabfc307ad1bae27f9e55260fcf8c5c348"
+  integrity sha512-CIyVjvHm/gY/e6n/xsJibcQFh2+S0WrlaV4LzpwXDlsmWuDrhLzAqBcOP/i9vgyFklO+DXD9Pzbz2uSPCctnZQ==
   dependencies:
     "@slack/logger" "^4.0.1"
     "@slack/oauth" "^3.0.5"
     "@slack/socket-mode" "^2.0.6"
     "@slack/types" "^2.20.1"
-    "@slack/web-api" "^7.15.0"
+    "@slack/web-api" "^7.15.1"
     axios "^1.12.0"
     express "^5.0.0"
     path-to-regexp "^8.1.0"
