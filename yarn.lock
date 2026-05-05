@@ -950,18 +950,18 @@
     eventemitter3 "^5"
     ws "^8"
 
-"@slack/types@^2.20.1":
-  version "2.20.1"
-  resolved "https://registry.yarnpkg.com/@slack/types/-/types-2.20.1.tgz#2528592813eb088691a8665d55e21ec47ddc8217"
-  integrity sha512-eWX2mdt1ktpn8+40iiMc404uGrih+2fxiky3zBcPjtXKj6HLRdYlmhrPkJi7JTJm8dpXR6BWVWEDBXtaWMKD6A==
+"@slack/types@^2.20.1", "@slack/types@^2.21.0":
+  version "2.21.0"
+  resolved "https://registry.yarnpkg.com/@slack/types/-/types-2.21.0.tgz#8fda1b36d627c4c17f02d28d80cd8bb8534074e7"
+  integrity sha512-ZLMsKnD5KLRPmhFEoGoBQUD5Pc2bH3xFc5ygHlioEc0WmLGyZGoGCtMff4rpejrFnptrhfxcKpWxW4r3g39R0A==
 
-"@slack/web-api@^7.15.0", "@slack/web-api@^7.15.1":
-  version "7.15.1"
-  resolved "https://registry.yarnpkg.com/@slack/web-api/-/web-api-7.15.1.tgz#164b95ba3a9b4f1f0d5f30793e3d42e02afe8bb3"
-  integrity sha512-y+TAF7TszcmFzbVtBkFqAdBwKSoD+8shkNxhp4WIfFwXmCKdFje9WD6evROApPa2FTy1v1uc9yBaJs3609PPgg==
+"@slack/web-api@^7.15.0", "@slack/web-api@^7.15.1", "@slack/web-api@^7.15.2":
+  version "7.15.2"
+  resolved "https://registry.yarnpkg.com/@slack/web-api/-/web-api-7.15.2.tgz#bfa2e9fc4981e8221b06b05167f8ba2d1b8ee5e4"
+  integrity sha512-/m9qVFkiq85Oa/FSQwYIRDa/AO4qNYkDh4sRBK1WqEc2+RyG7w4tbU6rBIwUOcc/TmWOIr24Nraquxg7um5mYw==
   dependencies:
     "@slack/logger" "^4.0.1"
-    "@slack/types" "^2.20.1"
+    "@slack/types" "^2.21.0"
     "@types/node" ">=18"
     "@types/retry" "0.12.0"
     axios "^1.15.0"
