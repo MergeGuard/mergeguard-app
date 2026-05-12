@@ -30,7 +30,7 @@
     "pg-promise": "^12.6.2",
     "probot": "^14.3.2",
     "typescript": "^5.5.4",
-    "yaml": "^2.8.4"
+    "yaml": "^2.9.0"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
