@@ -920,17 +920,16 @@
   dependencies:
     "@sinonjs/commons" "^3.0.1"
 
-"@slack/bolt@^4.7.3":
-  version "4.7.3"
-  resolved "https://registry.yarnpkg.com/@slack/bolt/-/bolt-4.7.3.tgz#79301806a2e7cda10b9a3a3729ee1aff049fdfe8"
-  integrity sha512-bODs8q/yNDWUPoxmQhFrRqLMA5vhB/PDizYWqb6CkQhLWEUo5JFtfJcmeU4ElGl6qSt++OKjSYNa4MPc77CleQ==
+"@slack/bolt@^5.0.0":
+  version "5.0.0"
+  resolved "https://registry.yarnpkg.com/@slack/bolt/-/bolt-5.0.0.tgz#a4c1362dfb27e261c6dfa36c5dfdb6f72ba6d055"
+  integrity sha512-L0FTzidrDKTu4Ph8sdv0bB3acafBTAC02TBcD+hojPTTNSMX3hSK+rkpkUKkqbbc0vGpSjd6A/g71Rjy7EbBhw==
   dependencies:
-    "@slack/logger" "^4.0.1"
-    "@slack/oauth" "^3.0.5"
-    "@slack/socket-mode" "^2.0.7"
-    "@slack/types" "^2.21.1"
-    "@slack/web-api" "^7.16.0"
-    axios "^1.12.0"
+    "@slack/logger" "^5.0.0"
+    "@slack/oauth" "^4.0.0"
+    "@slack/socket-mode" "^3.0.0"
+    "@slack/types" "^3.0.0"
+    "@slack/web-api" "^8.0.0"
     express "^5.0.0"
     path-to-regexp "^8.1.0"
     raw-body "^3"
@@ -943,35 +942,45 @@
   dependencies:
     "@types/node" ">=18"
 
-"@slack/oauth@^3.0.5":
-  version "3.0.5"
-  resolved "https://registry.yarnpkg.com/@slack/oauth/-/oauth-3.0.5.tgz#16a9b095b356e454401dbdfe70a08022a018c633"
-  integrity sha512-exqFQySKhNDptWYSWhvRUJ4/+ndu2gayIy7vg/JfmJq3wGtGdHk531P96fAZyBm5c1Le3yaPYqv92rL4COlU3A==
+"@slack/logger@^5.0.0":
+  version "5.0.0"
+  resolved "https://registry.yarnpkg.com/@slack/logger/-/logger-5.0.0.tgz#d3fb03c1237d1d4fa8f51812843d6bab41352705"
+  integrity sha512-VGXhmmgsAo9shdQYh4tFDndd+7nsgp0Y5h0UPDaUp8K359pBasI6YdkMqFW3mCOxLQkq09qj7o7cq6f3DuXcJQ==
   dependencies:
-    "@slack/logger" "^4.0.1"
-    "@slack/web-api" "^7.15.0"
+    "@types/node" ">=20"
+
+"@slack/oauth@^4.0.0":
+  version "4.0.0"
+  resolved "https://registry.yarnpkg.com/@slack/oauth/-/oauth-4.0.0.tgz#35fcf97feafce8688869d7ff89e7c60cf0ce9bb3"
+  integrity sha512-Aqs5bGghT+VtNcdwVOQy7CcyCfDNd9YYnZsCRukIF9p1Mxuq4uL+BjqlWQB0SeS4wzrLzePPgvj8JDuQil+ezA==
+  dependencies:
+    "@slack/logger" "^5.0.0"
+    "@slack/web-api" "^8.0.0"
     "@types/jsonwebtoken" "^9"
-    "@types/node" ">=18"
+    "@types/node" ">=20"
     jsonwebtoken "^9"
 
-"@slack/socket-mode@^2.0.7":
-  version "2.0.7"
-  resolved "https://registry.yarnpkg.com/@slack/socket-mode/-/socket-mode-2.0.7.tgz#dd7c33803f643295374b0441dbc4f928ce112da3"
-  integrity sha512-qYy07je71WnEHgRwmw12DlAnZLi5HXmdlI2WUzUK2LH/rYXQpP6uEg462S5CwfE8FoCKUdIigHtYnOOfzZH1lQ==
+"@slack/socket-mode@^3.0.0":
+  version "3.0.0"
+  resolved "https://registry.yarnpkg.com/@slack/socket-mode/-/socket-mode-3.0.0.tgz#3570f49b38275f758d1fdf7a01504fcaee733f28"
+  integrity sha512-QShO60SB0E+HH+TbcKj3CBEQbodToRyiXnxuSB4t1kvUlqEmuGA1nOOjrRDkDJbOECAZ13PLe4ek9SrntpfoYg==
   dependencies:
-    "@slack/logger" "^4.0.1"
-    "@slack/web-api" "^7.15.0"
-    "@types/node" ">=18"
-    "@types/ws" "^8"
+    "@slack/logger" "^5.0.0"
+    "@slack/web-api" "^8.0.0"
+    "@types/node" ">=20"
     eventemitter3 "^5"
-    ws "^8"
 
-"@slack/types@^2.21.0", "@slack/types@^2.21.1":
+"@slack/types@^2.21.0":
   version "2.21.1"
   resolved "https://registry.yarnpkg.com/@slack/types/-/types-2.21.1.tgz#d49105b97f372640af050bec6e84b5b2f29a21e5"
   integrity sha512-I8vmSjNYWsaxuWPx6dz4yeh0h7vRBWbgAMK14LEmblbZ404BtrPbXs6jDPx4cYgGf8msDGF4A9opLZBu21FViQ==
 
-"@slack/web-api@^7.15.0", "@slack/web-api@^7.16.0", "@slack/web-api@^7.19.0":
+"@slack/types@^3.0.0":
+  version "3.0.0"
+  resolved "https://registry.yarnpkg.com/@slack/types/-/types-3.0.0.tgz#be620fb6ff6e7150b26f189c09760ffbb026428d"
+  integrity sha512-KNOqpnNAlsFt5Jk9XBclslQ0lobRIg/0tnhpmvZJAglHJx9E8oceN8hC3gaBzkR6UzQ9Wzq4rLsJ98wUcxWPfw==
+
+"@slack/web-api@^7.19.0":
   version "7.19.0"
   resolved "https://registry.yarnpkg.com/@slack/web-api/-/web-api-7.19.0.tgz#f09aaecf8c14e37e91ddd0a721eb2d26c53beca4"
   integrity sha512-ItjyjEZml+LDH8CjcCLRLJHh7VZtevPKExrRN3l5KWyBliyDnGAeoO4Y+K+fFBmRpKLYVPgqWMX4THldv2HVtA==
@@ -985,6 +994,20 @@
     form-data "^4.0.4"
     is-electron "2.2.2"
     is-stream "^2"
+    p-queue "^6"
+    p-retry "^4"
+    retry "^0.13.1"
+
+"@slack/web-api@^8.0.0":
+  version "8.0.0"
+  resolved "https://registry.yarnpkg.com/@slack/web-api/-/web-api-8.0.0.tgz#20c6bf7d839a753768a0b6b15db0d13e0c201aa4"
+  integrity sha512-ORx3XQryQPq2Jnxv5giSKXVoQRUeylrrymIR2S9fPzLjPcCts8RayMeBSZMcpfpAqp6fnBRuPW2UB6dUPUTEZA==
+  dependencies:
+    "@slack/logger" "^5.0.0"
+    "@slack/types" "^3.0.0"
+    "@types/node" ">=20"
+    "@types/retry" "0.12.0"
+    eventemitter3 "^5.0.1"
     p-queue "^6"
     p-retry "^4"
     retry "^0.13.1"
@@ -1108,6 +1131,13 @@
   dependencies:
     undici-types ">=7.24.0 <7.24.7"
 
+"@types/node@>=20":
+  version "26.1.1"
+  resolved "https://registry.yarnpkg.com/@types/node/-/node-26.1.1.tgz#bad758d601e97d6cf457d204ee76a35fce7bd119"
+  integrity sha512-nxAkRSVkN1Y0JC1W8ky/fTfkGsMmcrRsbx+3XoZE+rMOX71kLYTV7fLXpqud1GpbpP5TuffXFqfX7fH2GgZREw==
+  dependencies:
+    undici-types "~8.3.0"
+
 "@types/pg@^8.20.0":
   version "8.20.0"
   resolved "https://registry.yarnpkg.com/@types/pg/-/pg-8.20.0.tgz#8bd03d3ac6b19143a8de7d66a9d13da32cd91526"
@@ -1136,13 +1166,6 @@
   version "0.0.30"
   resolved "https://registry.yarnpkg.com/@types/strip-json-comments/-/strip-json-comments-0.0.30.tgz#9aa30c04db212a9a0649d6ae6fd50accc40748a1"
   integrity sha512-7NQmHra/JILCd1QqpSzl8+mJRc8ZHz3uDm8YV1Ks9IhK0epEiTw8aIErbvH9PI+6XbqhyIQy3462nEsn7UVzjQ==
-
-"@types/ws@^8":
-  version "8.18.1"
-  resolved "https://registry.yarnpkg.com/@types/ws/-/ws-8.18.1.tgz#48464e4bf2ddfd17db13d845467f6070ffea4aa9"
-  integrity sha512-ThVF6DCVhA8kUGy+aazFQ4kXQ7E1Ty7A3ypFOe0IcJV8O/M511G99AW24irKrW56Wt44yG9+ij8FaqoBGkuBXg==
-  dependencies:
-    "@types/node" "*"
 
 "@types/yargs-parser@*":
   version "21.0.3"
@@ -1376,7 +1399,7 @@ atomic-sleep@^1.0.0:
   resolved "https://registry.yarnpkg.com/atomic-sleep/-/atomic-sleep-1.0.0.tgz#eb85b77a601fc932cfe432c5acd364a9e2c9075b"
   integrity sha512-kNOjDqAh7px0XWNI+4QbzoiR/nTkHAWNud2uvnJquD1/x5a7EQZMJT0AczqK0Qn67oY/TTQ1LbUKajZpp3I9tQ==
 
-axios@^1.12.0, axios@^1.16.0:
+axios@^1.16.0:
   version "1.16.1"
   resolved "https://registry.yarnpkg.com/axios/-/axios-1.16.1.tgz#517e29291d19d6e8cf919ff264f4fe157261ba12"
   integrity sha512-caYkukvroVPO8KrzuJEb50Hm07KwfBZPEC3VeFHTsqWHvKTsy54hjJz9BS/cdaypROE2rH6xvm9mHX4fgWkr3A==
@@ -4184,6 +4207,11 @@ uglify-js@^3.1.4:
   resolved "https://registry.yarnpkg.com/undici-types/-/undici-types-7.24.6.tgz#61275b485d7fd4e9d269c7cf04ec2873c9cc0f91"
   integrity sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==
 
+undici-types@~8.3.0:
+  version "8.3.0"
+  resolved "https://registry.yarnpkg.com/undici-types/-/undici-types-8.3.0.tgz#44e9fc9f3244648cdea35e4f9bb2d681e9410809"
+  integrity sha512-j375ScV60dom+YkPFIfTLcOiPxkN/buHz5GobjLhixFuANaNs3C9l4GmrWqejgXWJ7BbJcFYpTEUkS1Ge8bpZQ==
+
 undici@^7.0.0:
   version "7.16.0"
   resolved "https://registry.yarnpkg.com/undici/-/undici-7.16.0.tgz#cb2a1e957726d458b536e3f076bf51f066901c1a"
@@ -4316,11 +4344,6 @@ write-file-atomic@^5.0.1:
   dependencies:
     imurmurhash "^0.1.4"
     signal-exit "^4.0.1"
-
-ws@^8:
-  version "8.18.3"
-  resolved "https://registry.yarnpkg.com/ws/-/ws-8.18.3.tgz#b56b88abffde62791c639170400c93dcb0c95472"
-  integrity sha512-PEIGCY5tSlUt50cqyMXfCzX+oOPqN0vuGqWzbcJ2xvnkzkq46oOpz7dQaTDBdfICb4N14+GARUDw2XV2N4tvzg==
 
 xtend@^4.0.0:
   version "4.0.2"
