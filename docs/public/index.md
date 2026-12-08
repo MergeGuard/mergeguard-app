@@ -5,7 +5,9 @@ title: Home
 
 # MergeGuard
 
-**Smart, policy-driven pull request automation for GitHub**
+**Self-hosted, policy-driven pull request automation for GitHub**
+
+The hosted service and dashboard are retired. [Self-host your own GitHub App]({{ '/self-hosting' | relative_url }}) with no database, Supabase, Stripe, or PostHog account. Created by [Marvin Tavares](https://github.com/mvtavares); [source code and issues](https://github.com/MergeGuard/mergeguard-app).
 
 MergeGuard is a GitHub pull request policy engine that evaluates pull request context and determines the exact approvals and checks required before merges.
 
@@ -33,9 +35,9 @@ MergeGuard adds a flexible policy layer on top of GitHub pull requests, enabling
     <p>Explore all available features and how to use them.</p>
   </a>
 
-  <a href="{{ '/billing' | relative_url }}" class="link-card">
-    <h3>💰 Billing</h3>
-    <p>Pricing information and plans.</p>
+  <a href="{{ '/self-hosting' | relative_url }}" class="link-card">
+    <h3>Self-hosting</h3>
+    <p>Register your own GitHub App and run its webhook server.</p>
   </a>
 </div>
 
@@ -48,7 +50,7 @@ MergeGuard adds a flexible policy layer on top of GitHub pull requests, enabling
 - ✅ **Auto-Approval & Auto-Merge** - Automate trusted updates (e.g., Dependabot patches)
 - ✅ **PR Dependencies** - Enforce merge order for stacked or dependent PRs
 - ✅ **Priority-Based Rules** - Multiple rules can match; priority decides which applies
-- ✅ **GitHub-Native** - Works seamlessly with GitHub Checks, no external dependencies
+- ✅ **GitHub-Native** - Works with GitHub Checks and your own webhook server
 
 ---
 
@@ -100,6 +102,6 @@ rules:
 
 ## Ready to Get Started?
 
-[Install MergeGuard](https://github.com/apps/mergeguardbot) on your GitHub repository and add a `.github/mergeguard.yml` file.
+[Self-host MergeGuard]({{ '/self-hosting' | relative_url }}) using your own GitHub App and add a `.github/mergeguard.yml` file to each managed repository.
 
 Need help? Check out the [Quickstart Guide]({{ '/quickstart' | relative_url }}) or browse the [Features]({{ '/features' | relative_url }}).

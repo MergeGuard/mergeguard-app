@@ -5,8 +5,6 @@ import { buildPullRequestContext, createPullRequestIdentifier, PullRequestContex
 import { createCheckRun, createNoRulesCheck, createInvalidConfigCheck, CheckConclusion } from '../checks';
 import { GitHubClient } from '../client';
 import { PullRequestService } from '../../domain/pr-service';
-import { WebhookValidationService } from '../../domain/webhook-validation.service';
-import { AnalyticsService } from '../../domain/analytics.service';
 import { EvaluationMode } from '../../shared/types';
 
 /**
@@ -14,8 +12,6 @@ import { EvaluationMode } from '../../shared/types';
  */
 export async function handlePullRequest(
   context: Context<'pull_request'>,
-  validationService?: WebhookValidationService,
-  analyticsService?: AnalyticsService,
 ): Promise<void> {
   const pr = context.payload.pull_request;
   const prIdentifier = createPullRequestIdentifier(context);
@@ -36,92 +32,6 @@ export async function handlePullRequest(
 
   context.log.info(prIdentifier, 'Processing pull request event');
   logPullRequestDetails(context, prIdentifier);
-
-  // Track PR evaluation if database is configured
-  // Note: Organization validation already happened in withOrgValidation wrapper
-  if (validationService) {
-    const org = await validationService.getOrganization(context.payload.repository.owner.id);
-    
-    if (!org) {
-      // Should never happen since withOrgValidation already checked, but safety check
-      context.log.error(
-        { org_id: context.payload.repository.owner.id },
-        'Organization not found after validation - this should not happen'
-      );
-      return;
-    }
-
-    // Check if free plan is trying to use private repository
-    if (org.plan === "free" && context.payload.repository.private) {
-      context.log.info(
-        { ...prIdentifier, plan: org.plan, private: true },
-        'Free plan attempted to use private repository'
-      );
-
-      // Post upgrade message (only once per PR)
-      const githubClient = new GitHubClient(context.octokit, context.log);
-      const prService = new PullRequestService(githubClient, context.log);
-      await prService.postUpgradeMessageIfNeeded(
-        context.payload.repository.owner.login,
-        context.payload.repository.name,
-        pr.number,
-        prIdentifier
-      );
-
-      return;
-    }
-
-    const { pr: prRecord, repositoryWasCreated } = await validationService.track({
-      org_id: org.id,
-      github_repo_id: context.payload.repository.id,
-      repo_name: context.payload.repository.full_name,
-      repo_default_branch: context.payload.repository.default_branch,
-      pr_number: pr.number,
-    });
-
-    context.log.debug(
-      {
-        ...prIdentifier,
-        pr_id: prRecord.id,
-        first_seen: prRecord.first_seen_at,
-      },
-      'PR tracked in database'
-    );
-
-    if (repositoryWasCreated && analyticsService) {
-      void analyticsService.captureRepositoryConnected(context).catch((error) => {
-        context.log.warn({ error, repo: context.payload.repository.full_name, pull_number: pr.number }, 'Failed to capture repository_connected event');
-      });
-    } else if (analyticsService) {
-      context.log.debug(
-        { ...prIdentifier, repositoryWasCreated },
-        'Skipping repository_connected analytics event because repository was already tracked',
-      );
-    }
-
-    // Check if organization has exceeded their plan limit
-    const currentUsage = await validationService.getCurrentUsage(org.id);
-    if (currentUsage > org.pr_limit) {
-      context.log.info(
-        { ...prIdentifier, currentUsage, pr_limit: org.pr_limit, plan: org.plan },
-        'Organization exceeded PR limit'
-      );
-
-      // Post limit exceeded message (only once per PR)
-      const githubClient = new GitHubClient(context.octokit, context.log);
-      const prService = new PullRequestService(githubClient, context.log);
-      await prService.postLimitExceededMessageIfNeeded(
-        context.payload.repository.owner.login,
-        context.payload.repository.name,
-        pr.number,
-        currentUsage,
-        org.pr_limit,
-        prIdentifier
-      );
-
-      // Note: We don't return here - we still process the PR, but with a warning
-    }
-  }
 
   const githubClient = new GitHubClient(context.octokit, context.log);
   const prService = new PullRequestService(githubClient, context.log);
@@ -152,12 +62,6 @@ export async function handlePullRequest(
   }
 
   if (!config.rules.length) {
-    if (analyticsService) {
-      context.log.debug(
-        { ...prIdentifier, configPath: 'mergeguard.yml' },
-        'Skipping pull_request_enforced analytics event because no MergeGuard rules were configured',
-      );
-    }
     context.log.info(prIdentifier, 'No rules configured, creating neutral check');
     await createNoRulesCheck(context, pr.head.sha);
     await prService.postNoConfigCommentIfNeeded(owner, repo, pr.number, prIdentifier);
@@ -200,24 +104,6 @@ export async function handlePullRequest(
 
   const conclusion: CheckConclusion = (unmetRules.length > 0 || hasUnmergedDependency || isBlockedByBranchProtection) ? 'action_required' : 'success';
 
-  if (analyticsService && matchedRules.length > 0) {
-    void analyticsService.capturePullRequestEnforced(context, {
-      matchedRuleNames: matchedRules.map((rule) => rule.rule.name),
-      conclusion,
-    }).catch((error) => {
-      context.log.warn({ error, repo: context.payload.repository.full_name, pull_number: pr.number }, 'Failed to capture pull_request_enforced event');
-    });
-  } else if (analyticsService) {
-    context.log.debug(
-      {
-        ...prIdentifier,
-        matchedRuleCount: matchedRules.length,
-        totalRuleCount: evaluations.length,
-      },
-      'Skipping pull_request_enforced analytics event because no rules matched this pull request',
-    );
-  }
-  
   // Create specific title based on blocking reason
   let title: string;
   if (conclusion === 'success') {

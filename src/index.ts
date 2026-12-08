@@ -12,7 +12,7 @@ export default async function mergeGuardApp(app: Probot): Promise<void> {
   // Initialize configuration service
   const configService = new ConfigService(undefined, app.log);
 
-  // Initialize GitHub app (fails if DB connection unavailable)
+  // Initialize the standalone GitHub app; no database or dashboard is required.
   await initializeGitHubApp(app, configService);
 
   // Initialize Slack integration (runs on separate port)

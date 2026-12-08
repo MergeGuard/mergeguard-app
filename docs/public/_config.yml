@@ -2,9 +2,6 @@ title: MergeGuard
 description: Smart, policy-driven pull request automation for GitHub
 baseurl: ""
 url: "https://docs.mergeguard.dev"
-posthog:
-  host: "https://us.i.posthog.com"
-  key: "phc_5tIlrjE3JjxG6omxzdJb8sB0P6hK2YX1P5v0Xc0OAa1"
 
 # Favicons
 favicon:
@@ -37,11 +34,13 @@ navigation:
         url: /why#key-benefits
       - title: Real-World Examples
         url: /why#real-world-examples
+  - title: Self-hosting
+    url: /self-hosting
   - title: Quickstart
     url: /quickstart
     submenu:
-      - title: Install GitHub App
-        url: /quickstart#step-1-install-the-github-app
+      - title: Self-host Your App
+        url: /quickstart#step-1-self-host-your-github-app
       - title: Understanding the Flow
         url: /quickstart#understanding-the-flow
       - title: Rule Structure
@@ -63,14 +62,3 @@ navigation:
         url: /features/priority-rules
       - title: Dynamic Labels
         url: /features/dynamic-labels
-  - title: Billing
-    url: /billing
-    submenu:
-      - title: Pricing Plans
-        url: /billing#pricing-plans
-      - title: Feature Comparison
-        url: /billing#feature-comparison
-      - title: FAQ
-        url: /billing#frequently-asked-questions
-      - title: Support
-        url: /billing#support

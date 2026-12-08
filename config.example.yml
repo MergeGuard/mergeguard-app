@@ -1,32 +1,9 @@
-# MergeGuard Configuration Example
-# Copy this file to config.yml and customize for your setup
-#
-# Configuration sources:
-#   - config.yml: Structured config (ports, workspace mappings)
-#   - .env: Secrets and simple key-value settings (DATABASE_URL, LOG_LEVEL, tokens)
-#
-# See .env.example for environment variable configuration
-
-github:
-  # GitHub App ID (can also be set via APP_ID env var)
-  app_id: YOUR_APP_ID_HERE
-  
-  # Port for GitHub webhook server (can also be set via PORT env var)
-  port: 3000
-
+# Optional: copy to config.yml for Slack workspace mappings and its server port.
+# Configure GitHub APP_ID and PORT in .env. Keep credentials out of this file.
 slack:
-  # Port for Slack Bolt server (can also be set via SLACK_PORT env var)
   port: 3001
-  
-  # Workspace to GitHub Installation mapping
-  # Each Slack workspace can be mapped to a specific GitHub installation (organization)
-  # To find your workspace ID: it's the team_id in Slack API responses or open your workspace and grab it from the searchbar. Example: mergeguard.slack.com and you'll see: https://app.slack.com/client/TXXXXXXX/)
-  # To find installation IDs: check GitHub App settings or startup logs (example: https://github.com/organizations/MergeGuard/settings/installations/)
-  workspaces:
-    # Example: Map production Slack workspace to production GitHub org
-    - workspace_id: T0XXXXXXXXX
-      github_installation_id: 12345678
-    
-    # Add more mappings as needed
-    # - workspace_id: T0YYYYYYYYY
-    #   github_installation_id: 87654321
+  workspaces: []
+  # To enable Slack, map your own workspace to your GitHub App installation:
+  # workspaces:
+  #   - workspace_id: T0123456789
+  #     github_installation_id: 12345678

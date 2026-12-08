@@ -12,14 +12,6 @@ export interface WorkspaceMapping {
 }
 
 /**
- * GitHub configuration
- */
-export interface GitHubConfig {
-  app_id?: number;
-  port?: number;
-}
-
-/**
  * Slack configuration
  */
 export interface SlackConfig {
@@ -30,12 +22,9 @@ export interface SlackConfig {
 /**
  * Complete configuration structure
  * 
- * Note: Database and log_level are configured via environment variables only:
- *   - DATABASE_URL, DATABASE_MAX_CONNECTIONS
- *   - LOG_LEVEL
+ * Log level is configured with the LOG_LEVEL environment variable.
  */
 export interface Config {
-  github?: GitHubConfig;
   slack?: SlackConfig;
 }
 
@@ -51,16 +40,8 @@ export interface ResolvedConfig {
     port: number;
     workspaces: Map<string, number>; // workspace_id -> installation_id
   };
-  database?: {
-    connectionString: string;
-    maxConnections: number;
-  };
   app: {
     logLevel: string;
-  };
-  analytics: {
-    posthogKey?: string;
-    posthogHost: string;
   };
 }
 
@@ -102,12 +83,12 @@ export class ConfigService {
    */
   getResolvedConfig(): ResolvedConfig {
     // GitHub configuration
-    const appId = this.getEnvNumber('APP_ID') || this.config.github?.app_id;
+    const appId = this.getEnvNumber('APP_ID');
     if (!appId) {
-      throw new Error('GitHub APP_ID is required (set in config.yml or APP_ID env var)');
+      throw new Error('GitHub APP_ID is required (set the APP_ID environment variable)');
     }
 
-    const githubPort = this.getEnvNumber('PORT') || this.config.github?.port || 3000;
+    const githubPort = this.getEnvNumber('PORT') || 3000;
 
     // Slack configuration
     const slackPort = this.getEnvNumber('SLACK_PORT') || this.config.slack?.port || 3001;
@@ -123,19 +104,6 @@ export class ConfigService {
     // App configuration (env vars only)
     const logLevel = process.env.LOG_LEVEL || 'info';
 
-    // Database configuration (env vars only)
-    let database: ResolvedConfig['database'] = undefined;
-    const dbConnectionString = process.env.DATABASE_URL;
-    
-    if (dbConnectionString) {
-      const maxConnections = this.getEnvNumber('DATABASE_MAX_CONNECTIONS') || 10;
-
-      database = {
-        connectionString: dbConnectionString,
-        maxConnections,
-      };
-    }
-
     const resolved: ResolvedConfig = {
       github: {
         appId,
@@ -145,13 +113,8 @@ export class ConfigService {
         port: slackPort,
         workspaces,
       },
-      database,
       app: {
         logLevel,
-      },
-      analytics: {
-        posthogKey: process.env.POSTHOG_KEY,
-        posthogHost: process.env.POSTHOG_HOST || 'https://us.i.posthog.com',
       },
     };
 
@@ -159,9 +122,7 @@ export class ConfigService {
       {
         github: { appId: resolved.github.appId, port: resolved.github.port },
         slack: { port: resolved.slack.port, workspaceCount: resolved.slack.workspaces.size },
-        database: resolved.database ? { enabled: true, maxConnections: resolved.database.maxConnections } : { enabled: false },
         app: { logLevel: resolved.app.logLevel },
-        analytics: { enabled: !!resolved.analytics.posthogKey, posthogHost: resolved.analytics.posthogHost },
       },
       'Configuration resolved'
     );

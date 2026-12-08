@@ -21,9 +21,14 @@ describe('MergeGuard App', () => {
   let probot: Probot;
   let updateMergeReadinessCommentSpy: ReturnType<typeof jest.spyOn>;
 
-  beforeAll(() => {
-    nock.disableNetConnect();
+  const originalAppId = process.env.APP_ID;
 
+  beforeAll(() => {
+    process.env.APP_ID = '1';
+    nock.disableNetConnect();
+  });
+
+  beforeEach(async () => {
     probot = new Probot({
       githubToken: 'test',
       log: silentLogger.child({ name: 'probot' }),
@@ -33,7 +38,7 @@ describe('MergeGuard App', () => {
       }),
     });
 
-    mergeGuardApp(probot);
+    await mergeGuardApp(probot);
 
     updateMergeReadinessCommentSpy = jest
       .spyOn(PullRequestService.prototype, 'updateMergeReadinessComment')
@@ -46,7 +51,12 @@ describe('MergeGuard App', () => {
   });
 
   afterAll(() => {
+    if (originalAppId === undefined) delete process.env.APP_ID;
+    else process.env.APP_ID = originalAppId;
     nock.enableNetConnect();
+  });
+
+  afterEach(() => {
     updateMergeReadinessCommentSpy.mockRestore();
   });
 
@@ -299,7 +309,7 @@ rules:
       expect(checkCreate.isDone()).toBe(true);
     });
 
-    it('succeeds when small change has 1 approval', async () => {
+    it('enforces a private repository policy without a subscription or dashboard', async () => {
       mockConfigFound(config);
 
       // Mock listFiles
@@ -337,7 +347,10 @@ rules:
       await probot.receive({
         id: '2',
         name: 'pull_request',
-        payload: pullRequestOpenedSmall as any,
+        payload: {
+          ...pullRequestOpenedSmall,
+          repository: { ...pullRequestOpenedSmall.repository, private: true },
+        } as any,
       });
 
       expect(checkCreate.isDone()).toBe(true);

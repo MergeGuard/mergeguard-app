@@ -198,4 +198,4 @@ rules:
 
 - [Quickstart Guide]({{ '/quickstart' | relative_url }}) - Get started with basic setup
 - [Why MergeGuard?]({{ '/why' | relative_url }}) - Understand the problem we solve
-- [Install MergeGuard](https://github.com/apps/mergeguardbot) - Add to your repository
+- [Self-host MergeGuard]({{ '/self-hosting' | relative_url }}) - Run your own GitHub App

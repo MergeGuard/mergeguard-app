@@ -7,24 +7,11 @@ title: Quickstart
 
 [← Back to Home]({{ '/' | relative_url }})
 
-Get MergeGuard running in your repository in under 5 minutes.
+Configure policy rules for a self-hosted MergeGuard installation.
 
----
+## Step 1: Self-host Your GitHub App
 
-## Step 1: Install the GitHub App
-
-1. Go to [MergeGuard on GitHub Marketplace](https://github.com/apps/mergeguardbot)
-2. Click "Install"
-3. Select the repositories you want to enable
-4. Authorize the app
-
-**Required Permissions:**
-- `contents: write` (for auto-merge)
-- `pull_requests: write` (for comments and reviews)
-- `checks: write` (for Check Runs)
-- `statuses: read` (for commit status checks like Terraform Cloud)
-- `merge_queues: read` (for merge queue compatibility on `merge_group` commits)
-- `members: read` (for team-based approval rules)
+The hosted service has retired. Follow the [self-hosting guide]({{ '/self-hosting' | relative_url }}) to register your own GitHub App, run its webhook server, and install it on your repositories. No dashboard, database, billing provider, or analytics account is required.
 
 ---
 
@@ -344,4 +331,4 @@ Now that you have the basics:
 ## Getting Help
 
 - **Check Run Details** - Click the MergeGuard check to see evaluation details
-- **GitHub Issues** - [Report bugs or request features](https://github.com/MergeGuard/community/issues)
+- **GitHub Issues** - [Report bugs or request features](https://github.com/MergeGuard/mergeguard-app/issues)

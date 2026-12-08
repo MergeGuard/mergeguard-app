@@ -1,181 +1,44 @@
 # Configuration Guide
 
-MergeGuard uses a combination of `config.yml` and environment variables for configuration.
+MergeGuard runs as a self-hosted GitHub App. Start with the [self-hosting guide](public/self-hosting.md) for registration, permissions, webhook events, and installation.
 
-## Configuration Hierarchy
+## Environment
 
-**Environment variables always take precedence** (Spring Boot style):
+Probot loads `.env` before starting the app. Environment variables override values from the optional `config.yml` file.
 
-1. Environment variables (highest priority)
-2. `.env` file
-3. `config.yml` file (lowest priority)
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `APP_ID` | Your GitHub App's numeric ID | Required |
+| `PRIVATE_KEY_PATH` | Path to the downloaded GitHub App private key | Required, unless `PRIVATE_KEY` is supplied |
+| `PRIVATE_KEY` | Alternative inline PEM private key | Unset |
+| `WEBHOOK_SECRET` | Same secret configured in your GitHub App | Required for signed webhooks |
+| `HOST` | HTTP bind address | `0.0.0.0` in the example environment |
+| `PORT` | GitHub webhook server port | `3000` |
+| `WEBHOOK_PROXY_URL` | Your Smee channel for local development | Unset |
+| `LOG_LEVEL` | `trace`, `debug`, `info`, `warn`, `error`, or `fatal` | `info` |
+| `GHE_HOST` | Optional GitHub Enterprise Server hostname | Unset |
+| `GHE_PROTOCOL` | Optional GitHub Enterprise Server protocol | `https` |
 
-## config.yml
+The webhook endpoint is `/api/github/webhooks`. Terminate HTTPS at your hosting provider or reverse proxy. Never expose a server using example credentials.
 
-The `config.yml` file contains **non-sensitive** configuration values. Sensitive values (tokens, secrets, private keys) should **only** be in environment variables or `.env` file.
+`DATABASE_URL`, database pool settings, and PostHog keys are no longer used. There are no subscription plans, organization activation records, or metering jobs to configure. The retired dashboard's OAuth and Stripe credentials are not needed.
 
-### Example config.yml
+## Optional structured configuration
+
+Copy `config.example.yml` to the ignored `config.yml` file if needed:
 
 ```yaml
-# MergeGuard Configuration
-
-github:
-  # GitHub App ID (can also be set via APP_ID env var)
-  app_id: 2410633
-  
-  # Port for GitHub webhook server (can also be set via PORT env var)
-  port: 3000
-
 slack:
-  # Port for Slack Bolt server (can also be set via SLACK_PORT env var)
   port: 3001
-  
-  # Workspace to GitHub Installation mapping
-  workspaces:
-    - workspace_id: T0A3CM6TN1F
-      github_installation_id: 99875195
-
-app:
-  # Log level: trace, debug, info, warn, error, fatal (can also be set via LOG_LEVEL env var)
-  log_level: debug
+  workspaces: []
 ```
 
-## Environment Variables
+`APP_ID` and the GitHub server `PORT` must be supplied through the environment; `config.yml` only configures Slack. This keeps Probot and the policy engine aligned on the same GitHub App identity.
 
-Sensitive configuration must be set via environment variables:
+## Optional Slack integration
 
-```bash
-# Required: GitHub App credentials
-APP_ID=2410633                    # Can also be in config.yml
-PRIVATE_KEY="-----BEGIN..."      # MUST be in env - never in config.yml
-WEBHOOK_SECRET=your-secret        # MUST be in env - never in config.yml
+Slack stays disabled unless both `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET` are set. `SLACK_APP_TOKEN` enables Socket Mode; `SLACK_PORT` defaults to `3001`. Map each workspace to your own GitHub installation ID in `config.yml` as shown in [slack-integration.md](slack-integration.md).
 
-# Required: Slack credentials
-SLACK_BOT_TOKEN=xoxb-...         # MUST be in env - never in config.yml
-SLACK_SIGNING_SECRET=...         # MUST be in env - never in config.yml
-SLACK_APP_TOKEN=xapp-...         # MUST be in env - never in config.yml (Socket Mode only)
+## Repository policies
 
-# Optional: Override config.yml values
-PORT=3000                        # Override github.port from config.yml
-SLACK_PORT=3001                  # Override slack.port from config.yml
-LOG_LEVEL=debug                  # Override app.log_level from config.yml
-```
-
-## Multi-Tenant Slack Setup
-
-### Finding Your Workspace ID
-
-The Slack workspace ID (team_id) is available in:
-- Slack API responses (visible in command payloads)
-- Your Slack app dashboard URL: `https://api.slack.com/apps/YOUR_APP_ID/workspace/T0A3CM6TN1F`
-
-### Finding GitHub Installation IDs
-
-1. Go to your GitHub App settings: `https://github.com/settings/apps/YOUR_APP_NAME`
-2. Click "Installations" in the left sidebar
-3. The installation ID is in the URL when you click on an installation
-
-Or check the startup logs - MergeGuard will log all installation IDs.
-
-### Mapping Workspaces to Installations
-
-In `config.yml`, map each Slack workspace to its corresponding GitHub installation:
-
-```yaml
-slack:
-  workspaces:
-    # Production Slack → Production GitHub org
-    - workspace_id: T0A3CM6TN1F
-      github_installation_id: 99875195
-      
-    # Staging Slack → Staging GitHub org  
-    - workspace_id: T0B4DN7UG3D
-      github_installation_id: 99875196
-```
-
-When a user runs `/mergeguard status` in a Slack workspace, MergeGuard will:
-1. Extract the workspace ID from the Slack command
-2. Look up the corresponding GitHub installation ID
-3. Use that installation's credentials to search for PRs
-4. Return results scoped to that GitHub organization
-
-### Error Handling
-
-If a workspace ID is not configured:
-
-```
-❌ No GitHub installation configured for Slack workspace T0B4DN7UG3D.
-Add mapping to config.yml under slack.workspaces
-```
-
-## Configuration Validation
-
-The configuration is loaded at startup. Check the logs for:
-
-```
-INFO (probot): Configuration resolved
-    github: { appId: 2410633, port: 3000 }
-    slack: { port: 3001, workspaceCount: 1 }
-    app: { logLevel: "debug" }
-
-INFO (probot): Slack workspace to GitHub installation mappings loaded
-    workspaceMappings: [
-      { workspaceId: "T0A3CM6TN1F", installationId: 99875195 }
-    ]
-```
-
-## Best Practices
-
-### Version Control
-
-- ✅ **DO** commit `config.yml` to git (it's not sensitive)
-- ❌ **DON'T** commit `.env` to git (it contains secrets)
-- ✅ **DO** document workspace IDs in `config.yml` comments
-- ✅ **DO** use environment variables for production deployments
-
-### Security
-
-- **Never** put tokens, secrets, or private keys in `config.yml`
-- Use environment variables for all sensitive values
-- Keep `.env` file in `.gitignore`
-- Rotate secrets regularly
-
-### Deployment
-
-**Development:**
-```bash
-# Use .env file for local development
-cp .env.example .env
-# Edit .env with your credentials
-yarn dev
-```
-
-**Production:**
-```bash
-# Set environment variables in your hosting platform
-# Heroku, Railway, Render, etc. all support env vars
-# config.yml will be read from the deployed repository
-```
-
-## Troubleshooting
-
-**"Config file not found"**
-- Create `config.yml` in the project root
-- Or rely on environment variables only (config.yml is optional)
-
-**"GitHub APP_ID is required"**
-- Set `APP_ID` environment variable, or
-- Add `github.app_id` to `config.yml`
-
-**"No GitHub installation configured for Slack workspace X"**
-- Add workspace mapping to `config.yml`:
-  ```yaml
-  slack:
-    workspaces:
-      - workspace_id: X
-        github_installation_id: YOUR_INSTALLATION_ID
-  ```
-
-**"Port 3000 is already in use"**
-- Change port in environment: `PORT=3001`
-- Or change in `config.yml`: `github.port: 3001`
+Server configuration is separate from `.github/mergeguard.yml` in each managed repository. See the [policy quickstart](public/quickstart.md) and [schema reference](../schema/README.md).

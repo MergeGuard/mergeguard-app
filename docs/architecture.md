@@ -8,7 +8,9 @@ This document describes the source code structure and responsibilities of each m
 src/
 ├── index.ts                    # Probot app entry point - orchestrates GitHub & Slack apps
 ├── logger.ts                   # Shared logger interface
-├── config.ts                   # Configuration types and loading
+├── app-config.ts               # Environment and optional server configuration
+├── config.ts                   # Repository policy types and loading
+├── run.ts                      # Development server entry point
 │
 ├── shared/                     # Platform-agnostic shared code
 │   └── types.ts               # Common type definitions (ApprovalResult, MergeResult, etc.)
@@ -19,6 +21,7 @@ src/
 │
 ├── github/                     # GitHub App implementation
 │   ├── index.ts               # GitHub app initialization
+│   ├── webhook-delivery.ts    # In-process delivery deduplication
 │   ├── client.ts              # GitHub API wrapper
 │   ├── checks.ts              # GitHub Check Run creation
 │   ├── context.ts             # PR context building
@@ -36,6 +39,16 @@ src/
         └── status.ts          # Status command business logic
 ```
 
+## Standalone runtime
+
+The former SaaS dashboard is retired. The runtime requires only GitHub App credentials and a webhook endpoint; Slack is optional. It does not connect to a database, billing service, or analytics provider. GitHub App installations control repository access, including private repositories, without organization activation or plan checks.
+
+`app-config.ts` loads environment variables and optional `config.yml` settings. Probot loads `.env` and verifies webhook signatures. `run.ts` starts Probot for the development watcher; production uses the Probot CLI with the compiled app entry point.
+
+`github/webhook-delivery.ts` shares in-flight deliveries and remembers up to 10,000 successful IDs for an hour. Failed handlers reject and their IDs are released for redelivery. This state resets on restart and is not shared across replicas. It prevents recent duplicate work in one process, not exactly-once execution. Handlers must continue to check existing approvals, comments, and merge state before performing actions. Operators should start with a single process; distributed delivery coordination would require a separate design.
+
+Check-suite recursion prevention compares the payload app ID with the configured GitHub App ID, so operators can choose any GitHub App name.
+
 ## Module Responsibilities
 
 ### Root Level
@@ -48,9 +61,10 @@ src/
 - Contains no business logic
 
 ```typescript
-export default function mergeGuardApp(app: Probot): void {
-  initializeGitHubApp(app);
-  initializeSlack(app).then(...);
+export default async function mergeGuardApp(app: Probot): Promise<void> {
+  const config = new ConfigService(undefined, app.log);
+  await initializeGitHubApp(app, config);
+  await initializeSlack(app, config);
 }
 ```
 

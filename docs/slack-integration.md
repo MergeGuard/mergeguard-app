@@ -79,6 +79,19 @@ SLACK_APP_TOKEN=xapp-your-token-here
 SLACK_PORT=3001
 ```
 
+### 9. Map the workspace to a GitHub installation
+
+Copy `config.example.yml` to the ignored `config.yml` and add your own IDs:
+
+```yaml
+slack:
+  workspaces:
+    - workspace_id: T0123456789
+      github_installation_id: 12345678
+```
+
+Use the installation ID of your self-hosted GitHub App, not the retired hosted service. No dashboard or database is needed for this mapping. Slack stays disabled when its credentials are unset.
+
 ## Usage
 
 ### Built-in Commands

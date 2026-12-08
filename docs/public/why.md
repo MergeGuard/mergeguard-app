@@ -150,4 +150,4 @@ Ready to try MergeGuard?
 
 - [Quickstart Guide]({{ '/quickstart' | relative_url }}) - Get up and running in 5 minutes
 - [Features Overview]({{ '/features' | relative_url }}) - Explore all capabilities
-- [Install MergeGuard](https://github.com/apps/mergeguardbot) - Add to your repository
+- [Self-host MergeGuard]({{ '/self-hosting' | relative_url }}) - Run your own GitHub App

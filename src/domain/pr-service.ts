@@ -445,63 +445,6 @@ export class PullRequestService {
   }
 
   /**
-   * Post an upgrade message to a PR if the organization's plan doesn't support the repository type.
-   * Returns true if the message was posted, false if it already existed.
-   */
-  async postUpgradeMessageIfNeeded(
-    owner: string,
-    repo: string,
-    pull_number: number,
-    prIdentifier: PullRequestIdentifier,
-  ): Promise<boolean> {
-    this.logger.info({ ...prIdentifier }, 'Posting upgrade message for private repository on free plan');
-
-    const result = await this.githubClient.postUpgradeMessageIfNeeded(owner, repo, pull_number);
-
-    if (result) {
-      this.logger.info({ ...prIdentifier }, 'Upgrade message posted successfully');
-    } else {
-      this.logger.debug({ ...prIdentifier }, 'Upgrade message already exists');
-    }
-
-    return result;
-  }
-
-  /**
-   * Post a limit exceeded message to a PR if the organization has exceeded their plan limit.
-   * Returns true if the message was posted, false if it already existed.
-   */
-  async postLimitExceededMessageIfNeeded(
-    owner: string,
-    repo: string,
-    pull_number: number,
-    currentUsage: number,
-    limit: number,
-    prIdentifier: PullRequestIdentifier,
-  ): Promise<boolean> {
-    this.logger.info(
-      { ...prIdentifier, currentUsage, limit },
-      'Posting limit exceeded message',
-    );
-
-    const result = await this.githubClient.postLimitExceededMessageIfNeeded(
-      owner,
-      repo,
-      pull_number,
-      currentUsage,
-      limit,
-    );
-
-    if (result) {
-      this.logger.info({ ...prIdentifier }, 'Limit exceeded message posted successfully');
-    } else {
-      this.logger.debug({ ...prIdentifier }, 'Limit exceeded message already exists');
-    }
-
-    return result;
-  }
-
-  /**
    * Post a "no config found" comment on a PR if not already posted.
    */
   async postNoConfigCommentIfNeeded(

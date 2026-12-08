@@ -1,21 +1,9 @@
-import { Probot, Context } from 'probot';
+import { Probot } from 'probot';
 import { handlePullRequest } from './handlers/pull-request';
 import { handlePullRequestClosed } from './handlers/pr-closed';
 import { handleMergeGroup } from './handlers/merge-group';
-import { createDatabaseClient, DatabaseClient } from './db-client';
-import { WebhookValidationService } from '../domain/webhook-validation.service';
-import { AnalyticsService } from '../domain/analytics.service';
 import { ConfigService } from '../app-config';
-import { createAnalyticsClient } from '../analytics/posthog';
-import {
-  AnalyticsSubjectEventRepository,
-  InstallationAttributionRepository,
-  WebhookDeliveryRepository,
-} from './repositories';
-
-interface GitHubAppDependencies {
-  dbClient?: DatabaseClient;
-}
+import { WebhookDeliveryCache } from './webhook-delivery';
 
 /**
  * Pull request events that trigger MergeGuard evaluation.
@@ -30,75 +18,6 @@ const PULL_REQUEST_EVENTS = [
   'pull_request.edited', // PR description or title edited (filtered in handler)
 ] as const;
 
-function withWebhookDeliveryDedup(
-  webhookDeliveryRepository: WebhookDeliveryRepository | undefined,
-  handler: (context: any) => Promise<void>,
-  eventType: string
-): (context: any) => Promise<void> {
-  return async (context: any) => {
-    try {
-      if (webhookDeliveryRepository) {
-        const isNewDelivery = await webhookDeliveryRepository.recordIfNew({
-          provider: 'github',
-          deliveryId: context.id,
-          eventType: context.name,
-          action: context.payload.action ?? null,
-        });
-
-        if (!isNewDelivery) {
-          context.log.info(
-            { delivery_id: context.id, eventType: context.name, action: context.payload.action ?? null },
-            `Duplicate delivery detected - ignoring ${eventType} webhook`
-          );
-          return;
-        }
-      }
-
-      await handler(context);
-    } catch (error) {
-      context.log.error({ error }, `Error handling ${eventType} event`);
-    }
-  };
-}
-
-/**
- * Wraps a webhook handler with organization validation.
- * If validation service is configured, validates organization before processing.
- * Returns early if organization is not active.
- */
-function withOrgValidation(
-  validationService: WebhookValidationService | undefined,
-  webhookDeliveryRepository: WebhookDeliveryRepository | undefined,
-  handler: (context: any) => Promise<void>,
-  eventType: string
-): (context: any) => Promise<void> {
-  return async (context: any) => {
-    try {
-      // Early validation: check organization before processing webhook
-      if (validationService) {
-        const isValid = await validationService.validateOrganization(
-          context.payload.repository.owner.id
-        );
-        
-        if (!isValid) {
-          context.log.warn(
-            {
-              org_id: context.payload.repository.owner.id,
-              org_login: context.payload.repository.owner.login,
-            },
-            `Organization not active - ignoring ${eventType} webhook`
-          );
-          return;
-        }
-      }
-
-      await withWebhookDeliveryDedup(webhookDeliveryRepository, handler, eventType)(context);
-    } catch (error) {
-      context.log.error({ error }, `Error handling ${eventType} event`);
-    }
-  };
-}
-
 /**
  * MergeGuard GitHub App
  *
@@ -107,79 +26,32 @@ function withOrgValidation(
 export async function initializeGitHubApp(
   app: Probot,
   configService: ConfigService,
-  dependencies?: GitHubAppDependencies,
 ): Promise<void> {
   const config = configService.getResolvedConfig();
-  
-  // Initialize database client if configured
-  let dbClient: DatabaseClient | undefined;
-  let validationService: WebhookValidationService | undefined;
-  let webhookDeliveryRepository: WebhookDeliveryRepository | undefined;
-  const analyticsClient = createAnalyticsClient(app.log, config.analytics);
-  let analyticsService: AnalyticsService | undefined;
-  
-  if (config.database || dependencies?.dbClient) {
-    app.log.info('Initializing database connection for webhook validation');
-    dbClient = dependencies?.dbClient ?? createDatabaseClient(
-      config.database!.connectionString,
-      app.log,
-      config.database!.maxConnections
-    );
-    
-    // Test database connection and fail startup if unavailable
+
+  const deliveries = new WebhookDeliveryCache();
+  const withDeliveryDedup = (
+    handler: (context: any) => Promise<void>,
+    eventType: string,
+  ): ((context: any) => Promise<void>) => async (context) => {
     try {
-      await dbClient.testConnection();
+      await deliveries.process(context.id, () => handler(context));
     } catch (error) {
-      app.log.error({ error }, 'Failed to connect to database during startup');
-      throw error; // Fail the app initialization
+      context.log.error({ error }, `Error handling ${eventType} event`);
+      throw error;
     }
-    
-    validationService = new WebhookValidationService(dbClient, app.log);
-    webhookDeliveryRepository = new WebhookDeliveryRepository(dbClient, app.log);
-    analyticsService = new AnalyticsService(
-      analyticsClient,
-      new InstallationAttributionRepository(dbClient, app.log),
-      new AnalyticsSubjectEventRepository(dbClient, app.log),
-      app.log,
-    );
-  } else {
-    app.log.warn('Database not configured - organization validation disabled');
-  }
+  };
 
   // Health check
   app.on('ping', async (context) => {
     context.log.info('MergeGuard GitHub app is alive');
   });
 
-  app.on(
-    'installation.created',
-    withWebhookDeliveryDedup(webhookDeliveryRepository, async (context) => {
-      if (!analyticsService) {
-        return;
-      }
-
-      await analyticsService.captureInstallStarted(context as Context<'installation'>);
-    }, 'installation.created')
-  );
-
-  app.on(
-    'installation_repositories.added',
-    withWebhookDeliveryDedup(webhookDeliveryRepository, async (context) => {
-      if (!analyticsService) {
-        return;
-      }
-
-      await analyticsService.captureInstallCompleted(context as Context<'installation_repositories'>);
-    }, 'installation_repositories.added')
-  );
-
   // Pull request events
   app.on(
     [...PULL_REQUEST_EVENTS],
-    withOrgValidation(
-      validationService,
-      webhookDeliveryRepository,
-      (context) => handlePullRequest(context, validationService, analyticsService),
+    withDeliveryDedup(
+      (context) => handlePullRequest(context),
       'pull_request'
     )
   );
@@ -187,10 +59,8 @@ export async function initializeGitHubApp(
   // Re-evaluate when reviews are submitted (for approval changes)
   app.on(
     'pull_request_review.submitted',
-    withOrgValidation(
-      validationService,
-      webhookDeliveryRepository,
-      (context) => handlePullRequest(context as any, validationService, analyticsService),
+    withDeliveryDedup(
+      (context) => handlePullRequest(context as any),
       'pull_request_review'
     )
   );
@@ -198,9 +68,7 @@ export async function initializeGitHubApp(
   // Re-evaluate dependent PRs when a parent PR is merged
   app.on(
     'pull_request.closed',
-    withOrgValidation(
-      validationService,
-      webhookDeliveryRepository,
+    withDeliveryDedup(
       handlePullRequestClosed,
       'pull_request.closed'
     )
@@ -208,9 +76,7 @@ export async function initializeGitHubApp(
 
   app.on(
     'merge_group.checks_requested',
-    withOrgValidation(
-      validationService,
-      webhookDeliveryRepository,
+    withDeliveryDedup(
       handleMergeGroup,
       'merge_group.checks_requested'
     )
@@ -218,12 +84,12 @@ export async function initializeGitHubApp(
 
   // Re-evaluate when external check suites complete (for auto-merge and check status updates)
   // Using check_suite instead of check_run reduces webhooks dramatically (1 event per suite vs N events per check)
-  app.on('check_suite.completed', withOrgValidation(validationService, webhookDeliveryRepository, async (context) => {
+  app.on('check_suite.completed', withDeliveryDedup(async (context) => {
     // Ignore check suites from MergeGuard itself to avoid infinite loops
     const appSlug = context.payload.check_suite.app?.slug;
     const appName = context.payload.check_suite.app?.name;
     
-    if (appSlug === 'mergeguard' || appName === 'MergeGuard' || appName?.toLowerCase().includes('mergeguard')) {
+    if (context.payload.check_suite.app?.id === config.github.appId) {
       context.log.debug({ appSlug, appName }, 'Ignoring MergeGuard check suite to prevent feedback loop');
       return;
     }
@@ -250,13 +116,13 @@ export async function initializeGitHubApp(
         },
       };
 
-      await handlePullRequest(syntheticContext as any, validationService, analyticsService);
+      await handlePullRequest(syntheticContext as any);
     }
   }, 'check_suite.completed'));
 
   // Re-evaluate when commit statuses change (older Status API, used by some CI tools)
   // This complements check_suite.completed for the Status API
-  app.on('status', withOrgValidation(validationService, webhookDeliveryRepository, async (context) => {
+  app.on('status', withDeliveryDedup(async (context) => {
     // Only react to success or failure states (ignore pending to reduce noise)
     const state = context.payload.state;
     if (state !== 'success' && state !== 'failure') {
@@ -305,7 +171,7 @@ export async function initializeGitHubApp(
         },
       };
 
-      await handlePullRequest(syntheticContext as any, validationService, analyticsService);
+      await handlePullRequest(syntheticContext as any);
     }
   }, 'status'));
 

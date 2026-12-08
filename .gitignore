@@ -1,6 +1,11 @@
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
+config.yml
+*.pem
+*.key
 npm-debug.log*
 .yarn/*
 !.yarn/patches
@@ -10,8 +15,6 @@ npm-debug.log*
 !.yarn/versions
 yarn-error.log*
 
-# Database
-postgres_data/
 # Jekyll
 docs/public/_site/
 docs/public/.jekyll-cache/
