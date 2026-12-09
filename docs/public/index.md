@@ -7,7 +7,9 @@ title: Home
 
 **Self-hosted, policy-driven pull request automation for GitHub**
 
-The hosted service and dashboard are retired. [Self-host your own GitHub App]({{ '/self-hosting' | relative_url }}) with no database, Supabase, Stripe, or PostHog account. Created by [Marvin Tavares](https://github.com/mvtavares); [source code and issues](https://github.com/MergeGuard/mergeguard-app).
+The hosted service and dashboard are retired. [Self-host your own GitHub App]({{ '/self-hosting' | relative_url }}) with no database, Supabase, Stripe, or PostHog account. Created by [Marcus Vinicius Tavares](https://github.com/mvtavares); [source code and issues](https://github.com/MergeGuard/mergeguard-app).
+
+Read the [engineering case study]({{ '/case-study' | relative_url }}) for the design decisions, operational tradeoffs, and lessons from retiring the hosted service.
 
 MergeGuard is a GitHub pull request policy engine that evaluates pull request context and determines the exact approvals and checks required before merges.
 

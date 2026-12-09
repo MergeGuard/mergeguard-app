@@ -21,6 +21,8 @@ kramdown:
 
 # Navigation
 navigation:
+  - title: Case Study
+    url: /case-study
   - title: Why?
     url: /why
     submenu:

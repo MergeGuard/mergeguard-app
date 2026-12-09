@@ -39,6 +39,7 @@ The operator provides hosting and GitHub credentials. Repository access is contr
 
 ## Documentation
 
+- [Engineering case study and lessons learned](https://docs.mergeguard.dev/case-study)
 - [Self-hosting and GitHub App registration](docs/public/self-hosting.md)
 - [Policy quickstart](docs/public/quickstart.md)
 - [Configuration reference](docs/configuration-guide.md)
@@ -62,7 +63,7 @@ Webhook delivery IDs are deduplicated in memory while running and for up to an h
 
 ## Project status and support
 
-MergeGuard is a personal open-source project created by [Marvin Tavares](https://github.com/mvtavares). Issues and contributions are welcome; there is no hosted service or commercial support commitment. [Report an issue](https://github.com/MergeGuard/mergeguard-app/issues).
+MergeGuard is a personal open-source project created by [Marcus Vinicius Tavares](https://github.com/mvtavares). Issues and contributions are welcome; there is no hosted service or commercial support commitment. [Report an issue](https://github.com/MergeGuard/mergeguard-app/issues).
 
 ## License
 

@@ -7,7 +7,7 @@
     "type": "git",
     "url": "https://github.com/MergeGuard/mergeguard-app.git"
   },
-  "author": "Marvin Tavares",
+  "author": "Marcus Vinicius Tavares",
   "main": "dist/index.js",
   "scripts": {
     "build": "yarn validate:config && yarn clean && tsc -p .",
